@@ -1,0 +1,335 @@
+"use client";
+
+import { createContext, startTransition, useActionState, useContext, useState, type FormEvent, type ReactNode } from "react";
+import type { FormAction, FormState } from "@/lib/form";
+import { t } from "@/lib/strings";
+import { btnDark, btnPrimary, btnSecondary, inputClass } from "./ui";
+
+export type FieldMark = "required" | "optional";
+
+export function Mark({ mark }: { mark?: FieldMark }) {
+  if (mark === "required") return <span className="text-danger"> *</span>;
+  if (mark === "optional") return <span className="font-normal text-muted"> {t.wizard.optional}</span>;
+  return null;
+}
+
+const FormContext = createContext<{ state: FormState; pending: boolean }>({ state: {}, pending: false });
+const RowContext = createContext(false);
+
+export function useFormErrors() {
+  return useContext(FormContext).state.fieldErrors ?? {};
+}
+
+// Submits through onSubmit rather than the form `action` prop, because React
+// resets uncontrolled fields after an action and would wipe input on a validation error.
+export function ActionForm({
+  action,
+  children,
+  className,
+  id,
+}: {
+  action: FormAction;
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
+  const [submitted, dispatch, pending] = useActionState(action, {});
+
+  // An error disappears as soon as its field is edited, until the next submit.
+  const [edited, setEdited] = useState<{ result: FormState; names: Set<string> }>({ result: submitted, names: new Set() });
+  if (edited.result !== submitted) setEdited({ result: submitted, names: new Set() });
+
+  const remaining = Object.fromEntries(
+    Object.entries(submitted.fieldErrors ?? {}).filter(([name]) => !edited.names.has(name)),
+  );
+  const hadFieldErrors = Object.keys(submitted.fieldErrors ?? {}).length > 0;
+  const state: FormState = {
+    fieldErrors: remaining,
+    error: hadFieldErrors && !Object.keys(remaining).length ? undefined : submitted.error,
+  };
+
+  function onEdit(event: FormEvent<HTMLFormElement>) {
+    const target = event.target as HTMLInputElement;
+    const name = target.dataset.field ?? target.name;
+    if (name) setEdited({ result: submitted, names: new Set(edited.names).add(name) });
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const data = new FormData(event.currentTarget, submitter);
+    startTransition(() => dispatch(data));
+  }
+
+  return (
+    <FormContext value={{ state, pending }}>
+      <form id={id} onSubmit={onSubmit} onChange={onEdit} className={className} noValidate>
+        {state.error && (
+          <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-danger">
+            {state.error}
+          </p>
+        )}
+        {children}
+      </form>
+    </FormContext>
+  );
+}
+
+export function FieldError({ name }: { name: string }) {
+  const { state } = useContext(FormContext);
+  const message = state.fieldErrors?.[name];
+  return message ? <p className="mt-1 text-sm text-danger">{message}</p> : null;
+}
+
+// Fields inside render with the label and help on the left, input on the right.
+export function RowLayout({ children }: { children: ReactNode }) {
+  return (
+    <RowContext value={true}>
+      <div className="space-y-9">{children}</div>
+    </RowContext>
+  );
+}
+
+export function RowFrame({
+  label,
+  hint,
+  name,
+  mark,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  name?: string;
+  mark?: FieldMark;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid gap-2 md:grid-cols-[230px_minmax(0,1fr)] md:gap-10">
+      <div>
+        <label htmlFor={name} className="block text-base font-semibold">
+          {label}
+          <Mark mark={mark} />
+        </label>
+        {hint && <p className="mt-1 text-sm leading-6 text-muted">{hint}</p>}
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+export function Field({
+  name,
+  label,
+  hint,
+  mark,
+  children,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  mark?: FieldMark;
+  children: ReactNode;
+}) {
+  const isRow = useContext(RowContext);
+  if (isRow) {
+    return (
+      <RowFrame name={name} label={label} hint={hint} mark={mark}>
+        {children}
+        <FieldError name={name} />
+      </RowFrame>
+    );
+  }
+  return (
+    <div>
+      <label htmlFor={name} className="mb-1 block text-sm font-medium">
+        {label}
+        <Mark mark={mark} />
+      </label>
+      {children}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+      <FieldError name={name} />
+    </div>
+  );
+}
+
+export function stripNonDigits(event: FormEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  const clean = input.value.replace(/\D/g, "");
+  if (clean !== input.value) input.value = clean;
+}
+
+type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  name: string;
+  label: string;
+  hint?: string;
+  mark?: FieldMark;
+  // Keeps the field to digits as the person types.
+  digitsOnly?: boolean;
+};
+
+export function TextInput({ name, label, hint, mark, digitsOnly, ...rest }: InputProps) {
+  return (
+    <Field name={name} label={label} hint={hint} mark={mark}>
+      <input
+        id={name}
+        name={name}
+        className={inputClass}
+        inputMode={digitsOnly ? "numeric" : undefined}
+        onInput={digitsOnly ? stripNonDigits : undefined}
+        {...rest}
+      />
+    </Field>
+  );
+}
+
+export function TextArea({
+  name,
+  label,
+  hint,
+  mark,
+  counter,
+  softHint,
+  above,
+  ...rest
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  above?: ReactNode;
+  name: string;
+  label: string;
+  hint?: string;
+  mark?: FieldMark;
+  counter?: "count" | "charCount";
+  softHint?: { after: number; text: string };
+}) {
+  const [length, setLength] = useState(String(rest.defaultValue ?? "").length);
+  const max = rest.maxLength;
+  return (
+    <Field name={name} label={label} hint={hint} mark={mark}>
+      {above}
+      <textarea
+        id={name}
+        name={name}
+        className={inputClass}
+        rows={3}
+        onInput={(e) => setLength(e.currentTarget.value.length)}
+        {...rest}
+      />
+      {(counter || softHint) && (
+        <div className="mt-1 flex justify-between gap-3 text-xs">
+          <span className="text-danger">{softHint && length > softHint.after ? softHint.text : ""}</span>
+          {counter && max && <span className="whitespace-nowrap text-muted">{t.wizard[counter](length, max)}</span>}
+        </div>
+      )}
+    </Field>
+  );
+}
+
+export function SelectInput({
+  name,
+  label,
+  options,
+  placeholder,
+  hint,
+  mark,
+  ...rest
+}: React.SelectHTMLAttributes<HTMLSelectElement> & {
+  name: string;
+  label: string;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+  hint?: string;
+  mark?: FieldMark;
+}) {
+  return (
+    <Field name={name} label={label} hint={hint} mark={mark}>
+      <select id={name} name={name} className={inputClass} {...rest}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+export function CheckGroup({
+  name,
+  label,
+  options,
+  selected,
+  hint,
+  mark,
+}: {
+  name: string;
+  label: string;
+  options: { value: string; label: string }[];
+  selected: string[];
+  hint?: string;
+  mark?: FieldMark;
+}) {
+  const boxes = (
+    <>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {options.map((o) => (
+          <label key={o.value} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name={name} value={o.value} defaultChecked={selected.includes(o.value)} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      <FieldError name={name} />
+    </>
+  );
+  const isRow = useContext(RowContext);
+  if (isRow) return <RowFrame label={label} hint={hint} mark={mark}>{boxes}</RowFrame>;
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium">
+        {label}
+        <Mark mark={mark} />
+      </legend>
+      {boxes}
+    </fieldset>
+  );
+}
+
+const VARIANTS = { primary: btnPrimary, secondary: btnSecondary, dark: btnDark };
+
+export function SubmitButton({
+  children,
+  variant = "primary",
+  className = "",
+  name,
+  value,
+}: {
+  children: ReactNode;
+  variant?: keyof typeof VARIANTS;
+  className?: string;
+  name?: string;
+  value?: string;
+}) {
+  const { pending } = useContext(FormContext);
+  return (
+    <button type="submit" name={name} value={value} disabled={pending} className={`${VARIANTS[variant]} ${className}`}>
+      {pending ? t.common.saving : children}
+    </button>
+  );
+}
+
+export function ActionButton({
+  action,
+  children,
+  variant = "secondary",
+}: {
+  action: FormAction;
+  children: ReactNode;
+  variant?: "primary" | "secondary";
+}) {
+  return (
+    <ActionForm action={action}>
+      <SubmitButton variant={variant}>{children}</SubmitButton>
+    </ActionForm>
+  );
+}

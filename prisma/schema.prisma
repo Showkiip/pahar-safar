@@ -1,0 +1,333 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TOURIST
+  VENDOR
+  ADMIN
+}
+
+enum VendorLevel {
+  NEW
+  VERIFIED
+  TOP_RATED
+}
+
+enum VerificationStatus {
+  UNSUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PayoutMethod {
+  JAZZCASH
+  EASYPAISA
+  BANK
+}
+
+enum DocumentType {
+  CNIC
+  LICENSE
+  VEHICLE_PAPERS
+}
+
+enum LocationType {
+  COUNTRY
+  REGION
+  CITY
+  AREA
+}
+
+enum CategoryKey {
+  STAY
+  TRANSPORT
+  GUIDE
+  TOUR_PACKAGE
+  ACTIVITY
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING
+  LIVE
+}
+
+enum PackageTier {
+  BASIC
+  STANDARD
+  PREMIUM
+}
+
+enum BookingStatus {
+  REQUESTED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum PostTopic {
+  DESTINATIONS
+  PLANNING
+  ROADS
+  CULTURE
+}
+
+enum BookingActor {
+  TOURIST
+  VENDOR
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String?   @unique
+  phone        String?   @unique
+  passwordHash String
+  role         Role      @default(TOURIST)
+  // Off means in-app only: no WhatsApp or email.
+  notifyExternal Boolean @default(true)
+  createdAt    DateTime  @default(now())
+  vendor       Vendor?
+  bookings     Booking[]
+  reviews      Review[]
+  notifications Notification[]
+}
+
+// Stores a message type and its values, not finished text, so it can be shown in
+// whichever language the page uses. Text is built in src/lib/strings.ts.
+model Notification {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           String
+  params         Json      @default("{}")
+  link           String
+  readAt         DateTime?
+  // NONE until a send is attempted, then SENT, FAILED or SKIPPED.
+  deliveryStatus String    @default("NONE")
+  deliveryChannel String?
+  deliveryError  String?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+model Vendor {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName        String
+  phone              String?
+  level              VendorLevel        @default(NEW)
+  verificationStatus VerificationStatus @default(UNSUBMITTED)
+  verificationNote   String?
+  payoutMethod       PayoutMethod?
+  payoutAccount      String?
+  avgResponseMins    Int?
+  cancellationRate   Float              @default(0)
+  createdAt          DateTime           @default(now())
+  listings           Listing[]
+  documents          VendorDocument[]
+
+  @@index([verificationStatus])
+}
+
+// Kept out of the public file area: served only through the admin route.
+model VendorDocument {
+  id          String       @id @default(cuid())
+  vendorId    String
+  vendor      Vendor       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  listingId   String?
+  listing     Listing?     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  type        DocumentType
+  storageKey  String
+  contentType String
+  createdAt   DateTime     @default(now())
+
+  @@index([vendorId, type])
+}
+
+// `path` is the slash-joined slug trail, e.g. pakistan/gilgit-baltistan/hunza.
+model Location {
+  id       String       @id @default(cuid())
+  type     LocationType
+  name     String
+  slug     String
+  path     String       @unique
+  parentId String?
+  parent   Location?    @relation("LocationTree", fields: [parentId], references: [id])
+  children Location[]   @relation("LocationTree")
+  listings Listing[]
+  posts    Post[]
+
+  @@index([parentId])
+}
+
+model Category {
+  id       String      @id @default(cuid())
+  key      CategoryKey @unique
+  slug     String      @unique
+  active   Boolean     @default(false)
+  listings Listing[]
+  posts    Post[]
+}
+
+model Listing {
+  id                 String           @id @default(cuid())
+  slug               String           @unique
+  vendorId           String
+  vendor             Vendor           @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  categoryId         String
+  category           Category         @relation(fields: [categoryId], references: [id])
+  locationId         String
+  location           Location         @relation(fields: [locationId], references: [id])
+  title              String
+  description        String?
+  tags               String[]
+  photos             String[]
+  // Category-specific fields, shaped by src/lib/categories.ts.
+  attributes         Json             @default("{}")
+  faqs               Json             @default("[]")
+  requirements       Json             @default("[]")
+  extras             Json             @default("[]")
+  impressions        Int              @default(0)
+  clicks             Int              @default(0)
+  languages          String[]
+  cancellationPolicy String?
+  status             ListingStatus    @default(DRAFT)
+  rejectionReason    String?
+  draftStep          Int              @default(1)
+  startingPrice      Int?
+  ratingAvg          Float            @default(0)
+  reviewCount        Int              @default(0)
+  rankScore          Float            @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  packages           Package[]
+  bookings           Booking[]
+  reviews            Review[]
+  documents          VendorDocument[]
+  dailyStats         ListingDailyStat[]
+
+  @@index([status, rankScore])
+  @@index([vendorId])
+  @@index([categoryId])
+  @@index([locationId])
+}
+
+// One row per listing per day, so views can be compared over any date range.
+model ListingDailyStat {
+  listingId   String
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  day         DateTime @db.Date
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+
+  @@id([listingId, day])
+  @@index([day])
+}
+
+model Package {
+  id        String      @id @default(cuid())
+  listingId String
+  listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  tier      PackageTier
+  name      String
+  price     Int
+  details   String
+  fields    Json        @default("{}")
+  // A removed tier that already has bookings is hidden instead of deleted.
+  active    Boolean     @default(true)
+  bookings  Booking[]
+
+  @@unique([listingId, tier])
+}
+
+model Booking {
+  id           String        @id @default(cuid())
+  touristId    String
+  tourist      User          @relation(fields: [touristId], references: [id])
+  listingId    String
+  listing      Listing       @relation(fields: [listingId], references: [id])
+  packageId    String
+  package      Package       @relation(fields: [packageId], references: [id])
+  startDate    DateTime      @db.Date
+  endDate      DateTime      @db.Date
+  people       Int
+  contactPhone String
+  message      String?
+  answers      Json          @default("[]")
+  extras       Json          @default("[]")
+  extrasTotal  Int           @default(0)
+  unitPrice    Int
+  units        Int
+  totalPrice   Int
+  status       BookingStatus @default(REQUESTED)
+  cancelledBy  BookingActor?
+  respondedAt  DateTime?
+  confirmedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  review       Review?
+
+  @@index([touristId])
+  @@index([listingId, status])
+}
+
+// Blog articles, written in the admin area. The slug is fixed at first publish so
+// links and search rankings never break.
+model Post {
+  id              String     @id @default(cuid())
+  slug            String     @unique
+  title           String
+  excerpt         String     @default("")
+  body            String     @default("")
+  topic           PostTopic
+  authorName      String
+  coverPhoto      String?
+  coverAlt        String?
+  metaTitle       String?
+  metaDescription String?
+  readingMinutes  Int        @default(1)
+  status          PostStatus @default(DRAFT)
+  publishedAt     DateTime?
+  // Optional links that decide which listings appear under the article.
+  locationId      String?
+  location        Location?  @relation(fields: [locationId], references: [id])
+  categoryId      String?
+  category        Category?  @relation(fields: [categoryId], references: [id])
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([locationId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id])
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  rating    Int
+  text      String
+  // Hidden reviews stay on record but leave the page and the rating.
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([listingId, createdAt])
+}
