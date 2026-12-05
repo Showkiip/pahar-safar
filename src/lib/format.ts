@@ -1,3 +1,5 @@
+import { t } from "./strings";
+
 export function formatPrice(amount: number) {
   return `Rs ${amount.toLocaleString("en-US")}`;
 }
@@ -12,6 +14,16 @@ export function todayInPakistan() {
 
 export function toDateString(date: Date) {
   return date.toISOString().slice(0, 10);
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Reads a YYYY-MM-DD form value, rejecting rollovers such as 2027-02-31.
+export function parseDateInput(value: FormDataEntryValue | null): string | null {
+  const text = String(value ?? "");
+  if (!DATE.test(text)) return null;
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && toDateString(parsed) === text ? text : null;
 }
 
 export function slugify(text: string) {
@@ -41,4 +53,11 @@ export function normalizeIdentifier(input: string): { email: string } | { phone:
 export function safeCallback(url: unknown, fallback = "/") {
   if (typeof url !== "string" || !url.startsWith("/") || url.startsWith("//") || url.includes("\\")) return fallback;
   return url;
+}
+
+// "35 minutes", "2 hours", "3 days".
+export function durationLabel(mins: number) {
+  if (mins < 60) return t.duration.minutes(Math.max(1, Math.round(mins)));
+  if (mins < 1440) return t.duration.hours(Math.round(mins / 60));
+  return t.duration.days(Math.round(mins / 1440));
 }

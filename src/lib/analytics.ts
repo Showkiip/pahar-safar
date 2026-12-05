@@ -107,7 +107,8 @@ export async function getAnalytics(range: Range, vendorId?: string) {
     const { listing } = booking;
     add(byCategory, listing.category.key, worth);
     add(byCity, listing.location.path.split("/").slice(0, 3).join("/"), worth);
-    add(byTier, booking.package.tier, worth);
+    // Bookings from accepted offers have no package tier.
+    if (booking.package) add(byTier, booking.package.tier, worth);
     const vendor = byVendor.get(listing.vendor.id) ?? { name: listing.vendor.displayName, count: 0, value: 0 };
     vendor.count += 1;
     vendor.value += worth;

@@ -89,37 +89,54 @@ enum BookingActor {
   VENDOR
 }
 
+// A request past its expiresAt is shown as expired while still OPEN, so no
+// background job is needed.
+enum TripRequestStatus {
+  OPEN
+  BOOKED
+  CLOSED
+}
+
+// DECLINED means the tourist booked someone else or closed the request.
+enum OfferStatus {
+  ACTIVE
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
 model User {
-  id           String    @id @default(cuid())
-  name         String
-  email        String?   @unique
-  phone        String?   @unique
-  passwordHash String
-  role         Role      @default(TOURIST)
+  id             String         @id @default(cuid())
+  name           String
+  email          String?        @unique
+  phone          String?        @unique
+  passwordHash   String
+  role           Role           @default(TOURIST)
   // Off means in-app only: no WhatsApp or email.
-  notifyExternal Boolean @default(true)
-  createdAt    DateTime  @default(now())
-  vendor       Vendor?
-  bookings     Booking[]
-  reviews      Review[]
-  notifications Notification[]
+  notifyExternal Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  vendor         Vendor?
+  bookings       Booking[]
+  reviews        Review[]
+  notifications  Notification[]
+  tripRequests   TripRequest[]
 }
 
 // Stores a message type and its values, not finished text, so it can be shown in
 // whichever language the page uses. Text is built in src/lib/strings.ts.
 model Notification {
-  id             String    @id @default(cuid())
-  userId         String
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type           String
-  params         Json      @default("{}")
-  link           String
-  readAt         DateTime?
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            String
+  params          Json      @default("{}")
+  link            String
+  readAt          DateTime?
   // NONE until a send is attempted, then SENT, FAILED or SKIPPED.
-  deliveryStatus String    @default("NONE")
+  deliveryStatus  String    @default("NONE")
   deliveryChannel String?
-  deliveryError  String?
-  createdAt      DateTime  @default(now())
+  deliveryError   String?
+  createdAt       DateTime  @default(now())
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
@@ -141,6 +158,7 @@ model Vendor {
   createdAt          DateTime           @default(now())
   listings           Listing[]
   documents          VendorDocument[]
+  offers             Offer[]
 
   @@index([verificationStatus])
 }
@@ -162,65 +180,68 @@ model VendorDocument {
 
 // `path` is the slash-joined slug trail, e.g. pakistan/gilgit-baltistan/hunza.
 model Location {
-  id       String       @id @default(cuid())
-  type     LocationType
-  name     String
-  slug     String
-  path     String       @unique
-  parentId String?
-  parent   Location?    @relation("LocationTree", fields: [parentId], references: [id])
-  children Location[]   @relation("LocationTree")
-  listings Listing[]
-  posts    Post[]
+  id           String        @id @default(cuid())
+  type         LocationType
+  name         String
+  slug         String
+  path         String        @unique
+  parentId     String?
+  parent       Location?     @relation("LocationTree", fields: [parentId], references: [id])
+  children     Location[]    @relation("LocationTree")
+  listings     Listing[]
+  posts        Post[]
+  tripRequests TripRequest[]
 
   @@index([parentId])
 }
 
 model Category {
-  id       String      @id @default(cuid())
-  key      CategoryKey @unique
-  slug     String      @unique
-  active   Boolean     @default(false)
-  listings Listing[]
-  posts    Post[]
+  id           String        @id @default(cuid())
+  key          CategoryKey   @unique
+  slug         String        @unique
+  active       Boolean       @default(false)
+  listings     Listing[]
+  posts        Post[]
+  tripRequests TripRequest[]
 }
 
 model Listing {
-  id                 String           @id @default(cuid())
-  slug               String           @unique
+  id                 String             @id @default(cuid())
+  slug               String             @unique
   vendorId           String
-  vendor             Vendor           @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  vendor             Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   categoryId         String
-  category           Category         @relation(fields: [categoryId], references: [id])
+  category           Category           @relation(fields: [categoryId], references: [id])
   locationId         String
-  location           Location         @relation(fields: [locationId], references: [id])
+  location           Location           @relation(fields: [locationId], references: [id])
   title              String
   description        String?
   tags               String[]
   photos             String[]
   // Category-specific fields, shaped by src/lib/categories.ts.
-  attributes         Json             @default("{}")
-  faqs               Json             @default("[]")
-  requirements       Json             @default("[]")
-  extras             Json             @default("[]")
-  impressions        Int              @default(0)
-  clicks             Int              @default(0)
+  attributes         Json               @default("{}")
+  faqs               Json               @default("[]")
+  requirements       Json               @default("[]")
+  extras             Json               @default("[]")
+  impressions        Int                @default(0)
+  clicks             Int                @default(0)
   languages          String[]
   cancellationPolicy String?
-  status             ListingStatus    @default(DRAFT)
+  status             ListingStatus      @default(DRAFT)
   rejectionReason    String?
-  draftStep          Int              @default(1)
+  draftStep          Int                @default(1)
   startingPrice      Int?
-  ratingAvg          Float            @default(0)
-  reviewCount        Int              @default(0)
-  rankScore          Float            @default(0)
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  ratingAvg          Float              @default(0)
+  reviewCount        Int                @default(0)
+  rankScore          Float              @default(0)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
   packages           Package[]
   bookings           Booking[]
   reviews            Review[]
   documents          VendorDocument[]
   dailyStats         ListingDailyStat[]
+  offers             Offer[]
 
   @@index([status, rankScore])
   @@index([vendorId])
@@ -262,8 +283,11 @@ model Booking {
   tourist      User          @relation(fields: [touristId], references: [id])
   listingId    String
   listing      Listing       @relation(fields: [listingId], references: [id])
-  packageId    String
-  package      Package       @relation(fields: [packageId], references: [id])
+  // Empty for a booking made by accepting an offer, which has its own price.
+  packageId    String?
+  package      Package?      @relation(fields: [packageId], references: [id])
+  offerId      String?       @unique
+  offer        Offer?        @relation(fields: [offerId], references: [id])
   startDate    DateTime      @db.Date
   endDate      DateTime      @db.Date
   people       Int
@@ -284,6 +308,55 @@ model Booking {
 
   @@index([touristId])
   @@index([listingId, status])
+}
+
+// A tourist describes a trip and approved vendors send offers. The tourist picks
+// one, which becomes a confirmed Booking. Other vendors never see each other's offers.
+model TripRequest {
+  id           String            @id @default(cuid())
+  touristId    String
+  tourist      User              @relation(fields: [touristId], references: [id], onDelete: Cascade)
+  categoryId   String
+  category     Category          @relation(fields: [categoryId], references: [id])
+  // Always a CITY, so vendors anywhere in it can offer.
+  locationId   String
+  location     Location          @relation(fields: [locationId], references: [id])
+  startDate    DateTime          @db.Date
+  endDate      DateTime          @db.Date
+  people       Int
+  budget       Int?
+  note         String
+  // Shared with a vendor only once their offer is accepted.
+  contactPhone String
+  status       TripRequestStatus @default(OPEN)
+  expiresAt    DateTime
+  createdAt    DateTime          @default(now())
+  offers       Offer[]
+
+  @@index([touristId, createdAt])
+  @@index([status, expiresAt])
+  @@index([categoryId, locationId, status])
+}
+
+model Offer {
+  id        String      @id @default(cuid())
+  requestId String
+  request   TripRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  vendorId  String
+  vendor    Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  // The vendor's live listing this offer is for, so reviews land on a real listing.
+  listingId String
+  listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  // Total for the whole trip.
+  price     Int
+  note      String
+  status    OfferStatus @default(ACTIVE)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  booking   Booking?
+
+  @@unique([requestId, vendorId])
+  @@index([vendorId, status])
 }
 
 // Blog articles, written in the admin area. The slug is fixed at first publish so

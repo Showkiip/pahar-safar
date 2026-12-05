@@ -12,7 +12,7 @@ import { RichText, plainText } from "@/components/rich-text";
 import { pageClass } from "@/components/ui";
 import { configFor, displayField, isActiveCategory, peopleLimit, type FieldValues } from "@/lib/categories";
 import { prisma } from "@/lib/db";
-import { formatDate, todayInPakistan } from "@/lib/format";
+import { durationLabel, formatDate, todayInPakistan } from "@/lib/format";
 import { asExtras, asFaqs, asRequirements } from "@/lib/listing-content";
 import { recordClick } from "@/lib/stats";
 import { absoluteUrl } from "@/lib/seo";
@@ -35,12 +35,6 @@ const getListing = cache((slug: string) =>
 );
 
 type Props = { params: Promise<{ slug: string }> };
-
-function responseLabel(mins: number) {
-  if (mins < 60) return t.duration.minutes(Math.max(1, mins));
-  if (mins < 1440) return t.duration.hours(Math.round(mins / 60));
-  return t.duration.days(Math.round(mins / 1440));
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -224,7 +218,7 @@ export default async function ListingPage({ params }: Props) {
             <h2 className="text-lg font-semibold">{l.aboutVendor}</h2>
             <p className="mt-2 text-sm font-semibold">{listing.vendor.displayName}</p>
             {listing.vendor.avgResponseMins !== null && (
-              <p className="text-sm text-muted">{l.respondsIn(responseLabel(listing.vendor.avgResponseMins))}</p>
+              <p className="text-sm text-muted">{l.respondsIn(durationLabel(listing.vendor.avgResponseMins))}</p>
             )}
           </section>
 

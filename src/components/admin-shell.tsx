@@ -12,6 +12,7 @@ const HREFS: Record<AdminSection, string> = {
   vendors: "/admin/vendors",
   listings: "/admin/listings",
   bookings: "/admin/bookings",
+  requests: "/admin/requests",
   reviews: "/admin/reviews",
   blog: "/admin/blog",
   users: "/admin/users",

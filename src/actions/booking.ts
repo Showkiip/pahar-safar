@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { billableUnits, isActiveCategory, peopleLimit, type FieldValues } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
-import { normalizePhone, toDateString, todayInPakistan } from "@/lib/format";
+import { normalizePhone, parseDateInput, toDateString, todayInPakistan } from "@/lib/format";
 import { asExtras, asRequirements, extraAmount, type BookedExtra, type BookingAnswer } from "@/lib/listing-content";
 import { refreshListingRating, refreshVendor } from "@/lib/metrics";
 import { notify, notifyTourist, notifyVendorOf } from "@/lib/notifications";
@@ -18,15 +18,7 @@ const extraLabel = (extra: { key: string; label?: string }) =>
   extra.label ?? t.extras[extra.key as keyof typeof t.extras] ?? extra.key;
 
 const e = t.booking.errors;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function parseDate(value: FormDataEntryValue | null) {
-  const text = String(value ?? "");
-  if (!DATE.test(text)) return null;
-  const parsed = new Date(`${text}T00:00:00Z`);
-  // Rejects rollovers such as 2027-02-31.
-  return !Number.isNaN(parsed.getTime()) && toDateString(parsed) === text ? text : null;
-}
+const parseDate = parseDateInput;
 
 export async function createBooking(listingId: string, _: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
