@@ -51,6 +51,27 @@ photos. `db:seed` wipes every table and refuses to run against a non-local datab
 - Either the tourist or the vendor can mark a booking completed once its end date has passed.
 - CNIC, license and vehicle papers are stored outside the public file area and only admins can open them.
 
+## Trip requests (offers from vendors)
+
+A tourist can post what they need instead of searching: a service, a city, dates,
+people, an optional budget and a description. Approved vendors with a live listing in
+that category and city get a notification and can send one offer each: a total price,
+which listing it is for, and what is included. The tourist compares offers by price,
+rating, vendor level and response time, then accepts one.
+
+- Pages: `/requests` and `/requests/new` for tourists, `/vendor/requests` for vendors,
+  `/admin/requests` for admins.
+- Accepting an offer creates a booking that is already confirmed, because the vendor
+  agreed to the price. Other offers are closed and their vendors are told. From there it
+  is a normal booking: cancel, complete and review work as usual.
+- Vendors cannot see each other's offers, and a request takes at most 8 active offers.
+- Phone numbers stay private until an offer is accepted. Notes with phone numbers,
+  emails or chat links are rejected.
+- A request stops taking offers after 72 hours or when the trip starts, whichever is
+  first. The tourist can still accept an existing offer until the trip starts.
+- A tourist can have 3 open requests at a time.
+- Rules and limits are in `src/lib/trip-requests.ts`, server logic in `src/actions/trip-request.ts`.
+
 ## Notifications
 
 Every event appears in the bell inside the app. To also send outside it, set the

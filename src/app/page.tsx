@@ -179,6 +179,16 @@ export default async function HomePage() {
           </ol>
         </section>
 
+        <section className="flex flex-col items-start justify-between gap-4 rounded-lg bg-accent-soft p-6 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-lg font-bold">{h.requestTitle}</h2>
+            <p className="mt-1 text-sm text-muted">{h.requestText}</p>
+          </div>
+          <Link href="/requests/new" className={`${btnPrimary} whitespace-nowrap`}>
+            {t.requests.post}
+          </Link>
+        </section>
+
         {posts.length > 0 && (
           <section>
             {sectionHeader(t.blog.latest, { href: "/blog", label: t.blog.allPosts })}

@@ -62,6 +62,9 @@ export async function Header() {
               <Link href="/bookings" className={linkClass}>
                 {n.myBookings}
               </Link>
+              <Link href={user.role === "VENDOR" ? "/vendor/requests" : "/requests"} className={`${linkClass} hidden sm:inline`}>
+                {n.tripRequests}
+              </Link>
               {user.role === "VENDOR" && (
                 <Link href="/vendor" className={linkClass}>
                   {n.dashboard}

@@ -48,7 +48,7 @@ export default async function BookingsPage() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-muted">
-                {booking.listing.vendor.displayName} · {booking.package.name}
+                {booking.listing.vendor.displayName} · {booking.package?.name ?? b.customOffer}
               </p>
               <p className="mt-1 text-sm">
                 {formatDate(booking.startDate)} to {formatDate(booking.endDate)} · {b.people_n(booking.people)}

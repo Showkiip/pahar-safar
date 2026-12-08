@@ -264,6 +264,8 @@ async function main() {
   await prisma.post.deleteMany();
   await prisma.review.deleteMany();
   await prisma.booking.deleteMany();
+  await prisma.offer.deleteMany();
+  await prisma.tripRequest.deleteMany();
   await prisma.package.deleteMany();
   await prisma.vendorDocument.deleteMany();
   await prisma.listing.deleteMany();
@@ -472,6 +474,63 @@ async function main() {
         confirmedAt: state === "CONFIRMED" ? responded : null,
       },
     });
+  }
+
+  // Two open trip requests: one already holding offers, one waiting for its first, so the
+  // tourist and vendor bidding pages both have something to show. Offers must come from
+  // a live listing in the request's city and category, as on the real site.
+  const live = await prisma.listing.findMany({
+    where: { status: "LIVE" },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, vendorId: true, categoryId: true, startingPrice: true, location: { select: { path: true } } },
+  });
+  const groups = new Map<string, Map<string, (typeof live)[number]>>();
+  for (const listing of live) {
+    const key = `${listing.categoryId}|${listing.location.path.split("/").slice(0, 3).join("/")}`;
+    const byVendor = groups.get(key) ?? new Map();
+    if (!byVendor.has(listing.vendorId)) byVendor.set(listing.vendorId, listing);
+    groups.set(key, byVendor);
+  }
+  const ranked = [...groups].sort((a, b) => b[1].size - a[1].size);
+  const requestNotes = [
+    "Family of three arriving by road in the afternoon. We would like a quiet place with hot water and a mountain view, and breakfast if possible.",
+    "Two friends on a photography trip. Early starts each day, so flexible timing matters more than anything else.",
+  ];
+  const offerNotes = [
+    "Everything included for your dates, with breakfast each morning. Early check-in is possible for a small extra charge.",
+    "Our best rate for your group, with a terrace facing the peaks. Free pickup from the main bazaar.",
+    "Includes all taxes. We can adjust the plan around the weather on the day.",
+  ];
+  for (const [n, [key, byVendor]] of ranked.slice(0, 2).entries()) {
+    const [categoryId, cityPath] = key.split("|");
+    const city = await prisma.location.findUniqueOrThrow({ where: { path: cityPath } });
+    const start = new Date(todayUtc + (21 + n * 9) * 86_400_000);
+    const request = await prisma.tripRequest.create({
+      data: {
+        touristId: tourists[n].id,
+        categoryId,
+        locationId: city.id,
+        startDate: start,
+        endDate: new Date(start.getTime() + 2 * 86_400_000),
+        people: n === 0 ? 3 : 2,
+        budget: n === 0 ? null : 30_000,
+        note: requestNotes[n],
+        contactPhone: `+92300000000${n + 1}`,
+        expiresAt: new Date(Date.now() + (48 - n * 20) * 3_600_000),
+      },
+    });
+    if (n > 0) continue;
+    for (const [i, listing] of [...byVendor.values()].slice(0, 3).entries()) {
+      await prisma.offer.create({
+        data: {
+          requestId: request.id,
+          vendorId: listing.vendorId,
+          listingId: listing.id,
+          price: Math.round(((listing.startingPrice ?? 10_000) * 2 * (1 + i * 0.08)) / 500) * 500,
+          note: offerNotes[i],
+        },
+      });
+    }
   }
 
   // One vendor and listing waiting in the admin queue.

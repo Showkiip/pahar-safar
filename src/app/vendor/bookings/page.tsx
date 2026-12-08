@@ -45,7 +45,7 @@ export default async function VendorBookingsPage() {
                 {b.status[booking.status]}
               </span>
             </div>
-            <p className="mt-1 text-sm text-muted">{v.from}: {booking.tourist.name} · {booking.package.name}</p>
+            <p className="mt-1 text-sm text-muted">{v.from}: {booking.tourist.name} · {booking.package?.name ?? b.customOffer}</p>
             <p className="mt-1 text-sm">
               {formatDate(booking.startDate)} to {formatDate(booking.endDate)} · {b.people_n(booking.people)}
             </p>
