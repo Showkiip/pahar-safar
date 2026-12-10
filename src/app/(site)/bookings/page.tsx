@@ -70,7 +70,7 @@ export default async function BookingsPage() {
               )}
               {booking.status === "CANCELLED" && (
                 <p className="mt-1 text-sm text-muted">
-                  {booking.cancelledBy === "VENDOR" ? b.cancelledByVendor : b.cancelledByTourist}
+                  {booking.cancelledBy === "ADMIN" ? b.cancelledByAdmin : booking.cancelledBy === "VENDOR" ? b.cancelledByVendor : b.cancelledByTourist}
                 </p>
               )}
 

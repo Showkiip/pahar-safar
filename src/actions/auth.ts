@@ -61,8 +61,15 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   const where = normalizeIdentifier(identifier);
   // A locked account says so, but only after a wrong password locked it, so this does
   // not reveal which emails are registered to someone who has never tried them.
-  const user = where ? await prisma.user.findUnique({ where: "email" in where ? { email: where.email } : { phone: where.phone }, select: { lockedUntil: true } }) : null;
+  const user = where
+    ? await prisma.user.findUnique({
+        where: "email" in where ? { email: where.email } : { phone: where.phone },
+        select: { lockedUntil: true, suspendedAt: true, passwordHash: true },
+      })
+    : null;
   if (user?.lockedUntil && user.lockedUntil > new Date()) return { error: e.locked };
+  // Likewise, a suspended account only says so to someone who knows its password.
+  if (user?.suspendedAt && (await bcrypt.compare(str(fd, "password").slice(0, 200), user.passwordHash))) return { error: e.suspended };
 
   const requested = safeCallback(fd.get("callbackUrl"), "");
   try {

@@ -9,16 +9,28 @@ export const PERMISSIONS = [
   "vendors.manage",
   "listings.review",
   "bookings.view",
+  "bookings.manage", // cancel a booking on someone's behalf
   "requests.view",
+  "requests.manage", // close a trip request, such as spam
   "reviews.moderate",
   "blog.manage",
   "users.view",
   "users.manageRoles",
+  "users.manage", // edit, suspend and delete accounts
+  "records.delete", // delete listings and reviews for good
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-const MODERATOR: Permission[] = ["admin.access", "kyc.review", "listings.review", "bookings.view", "requests.view", "reviews.moderate"];
+const MODERATOR: Permission[] = [
+  "admin.access",
+  "kyc.review",
+  "listings.review",
+  "bookings.view",
+  "requests.view",
+  "requests.manage",
+  "reviews.moderate",
+];
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   TOURIST: [],

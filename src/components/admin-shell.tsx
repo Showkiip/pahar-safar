@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Permission } from "@/lib/permissions";
 import { t } from "@/lib/strings";
 import type { AdminNavGroup } from "./admin-frame";
-import { btnDark, chipActive, chipClass, chipIdle, inputClass } from "./ui";
+import { Icon } from "./admin-icons";
 
 export type AdminSection = keyof typeof t.admin.nav;
 
@@ -28,62 +28,40 @@ export function AdminShell({
   title,
   description,
   actions,
+  back,
+  badge,
   children,
 }: {
   active: AdminSection;
   title?: string;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
+  // A link back to the list, shown above the title on detail pages.
+  back?: { href: string; label: string };
+  // A status badge beside the title.
+  badge?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="mx-auto w-full max-w-7xl">
+      {back && (
+        <Link href={back.href} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-900">
+          <Icon name="back" className="h-4 w-4" />
+          {back.label}
+        </Link>
+      )}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title ?? t.admin.nav[active]}</h1>
-          {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">{title ?? t.admin.nav[active]}</h1>
+            {badge}
+          </div>
+          {description && <div className="mt-1 text-sm text-muted">{description}</div>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {children}
     </div>
-  );
-}
-
-export function FilterChips({
-  base,
-  current,
-  options,
-  q,
-}: {
-  base: string;
-  current: string;
-  options: { value: string; label: string; count?: number }[];
-  q?: string;
-}) {
-  return (
-    <div className="mb-4 flex flex-wrap gap-2">
-      {options.map((o) => {
-        const params = new URLSearchParams({ status: o.value });
-        if (q) params.set("q", q);
-        return (
-          <Link key={o.value} href={`${base}?${params}`} className={`${chipClass} ${o.value === current ? chipActive : chipIdle}`}>
-            {o.label}
-            {o.count !== undefined && ` (${o.count})`}
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
-export function AdminSearch({ base, status, q }: { base: string; status?: string; q?: string }) {
-  return (
-    <form action={base} className="mb-4 flex gap-2">
-      {status && <input type="hidden" name="status" value={status} />}
-      <input name="q" defaultValue={q} aria-label={t.admin.search} placeholder={t.admin.searchPlaceholder} maxLength={80} className={inputClass} />
-      <button type="submit" className={`${btnDark} py-2`}>{t.admin.search}</button>
-    </form>
   );
 }
 

@@ -68,7 +68,7 @@ export default async function VendorBookingsPage() {
             {booking.message && <p className="mt-2 rounded bg-gray-50 p-2 text-sm">{booking.message}</p>}
             {booking.status === "CANCELLED" && (
               <p className="mt-1 text-sm text-muted">
-                {booking.cancelledBy === "VENDOR" ? b.cancelledByVendor : b.cancelledByGuest}
+                {booking.cancelledBy === "ADMIN" ? b.cancelledByAdmin : booking.cancelledBy === "VENDOR" ? b.cancelledByVendor : b.cancelledByGuest}
               </p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">

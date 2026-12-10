@@ -95,6 +95,7 @@ enum PostTopic {
 enum BookingActor {
   TOURIST
   VENDOR
+  ADMIN
 }
 
 // A company is a registered business (hotel, agency, operator, transport firm). An
@@ -177,6 +178,9 @@ model User {
   failedLogins      Int            @default(0)
   lockedUntil       DateTime?
   lastLoginAt       DateTime?
+  // A suspended person cannot sign in. Their bookings and reviews stay for the record.
+  suspendedAt       DateTime?
+  suspendedReason   String?        @db.Text
   // Off means in-app only: no WhatsApp or email.
   notifyExternal    Boolean        @default(true)
   createdAt         DateTime       @default(now())
@@ -456,6 +460,7 @@ model Booking {
   totalPrice   Int
   status       BookingStatus @default(REQUESTED)
   cancelledBy  BookingActor?
+  cancelReason String?       @db.Text
   respondedAt  DateTime?
   confirmedAt  DateTime?
   createdAt    DateTime      @default(now())

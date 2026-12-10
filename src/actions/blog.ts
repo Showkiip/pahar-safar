@@ -129,11 +129,12 @@ export async function unpublishPost(id: string): Promise<FormState> {
 // Only drafts can be deleted, so a live article takes two deliberate steps to remove.
 export async function deletePost(id: string): Promise<FormState> {
   await requirePermission("blog.manage", "/admin/blog");
-  const post = await prisma.post.findFirst({ where: { id, status: "DRAFT" }, select: { coverPhoto: true } });
+  const post = await prisma.post.findUnique({ where: { id }, select: { coverPhoto: true, status: true } });
   if (!post) return { error: t.admin.stale };
+  if (post.status !== "DRAFT") return { error: t.admin.blogAdmin.onlyDrafts };
   const { count } = await prisma.post.deleteMany({ where: { id, status: "DRAFT" } });
   if (!count) return { error: t.admin.stale };
   if (post.coverPhoto) await deletePublicFile(post.coverPhoto);
   revalidatePath("/", "layout");
-  redirect("/admin/blog?status=draft");
+  return {};
 }

@@ -2,7 +2,7 @@ import type { BookingStatus, VerificationStatus } from "@prisma/client";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Icon } from "@/components/admin-frame";
+import { Icon } from "@/components/admin-icons";
 import { AdminShell } from "@/components/admin-shell";
 import { BreakdownBars, SeriesChart } from "@/components/analytics-panels";
 import { btnSecondary } from "@/components/ui";
@@ -232,10 +232,10 @@ export default async function AdminOverviewPage() {
               <ul className="divide-y divide-line text-sm">
                 {latestKyc.map((k) => (
                   <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                    <span className="min-w-0 flex-1 truncate font-medium">
+                    <Link href={`/admin/kyc/${k.id}`} className="min-w-0 flex-1 truncate font-medium hover:text-accent hover:underline">
                       {k.user.name}
                       {k.businessLegalName && <span className="font-normal text-muted"> · {k.businessLegalName}</span>}
-                    </span>
+                    </Link>
                     <span className="text-xs text-muted">{a.roles[k.user.role]}</span>
                     <span className="w-24 text-xs text-muted">{formatDate(k.submittedAt)}</span>
                     <Pill className={KYC_PILL[k.status]}>{a.kyc.statuses[k.status.toLowerCase() as keyof typeof a.kyc.statuses] ?? k.status}</Pill>
@@ -268,7 +268,11 @@ export default async function AdminOverviewPage() {
                   <tbody className="divide-y divide-line">
                     {recent.map((b) => (
                       <tr key={b.id} className="hover:bg-slate-50">
-                        <td className="max-w-64 truncate px-5 py-2.5 font-medium">{b.listing.title}</td>
+                        <td className="max-w-64 truncate px-5 py-2.5 font-medium">
+                          <Link href={`/admin/bookings/${b.id}`} className="hover:text-accent hover:underline">
+                            {b.listing.title}
+                          </Link>
+                        </td>
                         <td className="px-3 py-2.5 text-muted">{b.tourist.name}</td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-muted">{formatDate(b.createdAt)}</td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right">{formatPrice(b.totalPrice)}</td>
@@ -291,7 +295,9 @@ export default async function AdminOverviewPage() {
                     {u.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{u.name}</span>
+                    <Link href={`/admin/users/${u.id}`} className="block truncate font-medium hover:text-accent hover:underline">
+                      {u.name}
+                    </Link>
                     <span className="block text-xs text-muted">{a.roles[u.role]} · {formatDate(u.createdAt)}</span>
                   </span>
                   {!u.emailVerifiedAt && <Pill className="bg-amber-50 text-amber-800 ring-amber-200">{a.users.emailPending}</Pill>}

@@ -7,10 +7,10 @@ test("admins can do everything", () => {
 });
 
 test("moderators work the review queues only", () => {
-  for (const permission of ["admin.access", "kyc.review", "listings.review", "reviews.moderate", "bookings.view", "requests.view"] as const) {
+  for (const permission of ["admin.access", "kyc.review", "listings.review", "reviews.moderate", "bookings.view", "requests.view", "requests.manage"] as const) {
     assert.equal(can("MODERATOR", permission), true, permission);
   }
-  for (const permission of ["analytics.view", "vendors.manage", "blog.manage", "users.view", "users.manageRoles"] as const) {
+  for (const permission of ["analytics.view", "vendors.manage", "blog.manage", "users.view", "users.manageRoles", "users.manage", "records.delete", "bookings.manage"] as const) {
     assert.equal(can("MODERATOR", permission), false, permission);
   }
 });

@@ -37,6 +37,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
         if (!user) return null;
         if (user.lockedUntil && user.lockedUntil > new Date()) return null;
+        if (user.suspendedAt) return null;
 
         if (!ok) {
           const failed = user.failedLogins + 1;

@@ -97,13 +97,21 @@ action checks a permission there, close to the data, and answers "not found" oth
 | --- | --- | --- |
 | Tourist | `/account` | Book, post trip requests, review completed trips |
 | Vendor | `/vendor` | List services, answer bookings, send offers, manage a team |
-| Moderator | `/admin` | Identity checks, listing approval, reviews, view bookings and trip requests |
-| Admin | `/admin` | Everything, plus vendors, analytics, blog, users and roles |
+| Moderator | `/admin` | Identity checks, listing approval, hide reviews, view bookings, close trip requests |
+| Admin | `/admin` | Everything, plus vendors, analytics, blog, users and roles, cancelling bookings, deleting records |
 
 Admins change roles (tourist, moderator, admin) on **Admin → Users**. Nobody can change
 their own role, the last admin cannot be removed, and vendor accounts keep their role.
 A role change takes effect on the next page load, because the role is read from the
 database on every request.
+
+Every admin list is a table with status tabs, search and row actions, and every record
+has a detail page. Steps that affect someone (reject, suspend, cancel, close) open a
+dialog that asks for a reason, which the person is shown. Deleting is for records with
+no history: an account or listing with bookings or reviews is refused, and should be
+suspended or taken offline instead. A suspended account is signed out everywhere and
+cannot sign in; its bookings and reviews stay. Admins cannot suspend or delete
+themselves or another admin.
 
 ## Account types, identity checks and teams
 

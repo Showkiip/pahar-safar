@@ -4,33 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { t } from "@/lib/strings";
+import { Icon } from "./admin-icons";
+import { Toaster } from "./admin-actions";
 
 export type AdminNavGroup = "general" | "review" | "marketplace" | "manage";
 export type AdminNavItem = { key: string; href: string; label: string; group: AdminNavGroup; badge?: number };
 
 const GROUPS: AdminNavGroup[] = ["general", "review", "marketplace", "manage"];
-
-// Simple line icons, one per section, drawn on a 24px grid.
-const ICONS: Record<string, string> = {
-  overview: "M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z",
-  analytics: "M3 3v18h18M7 15l4-4 3 3 5-6",
-  kyc: "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4",
-  listings: "M4 4h16v16H4zM4 9h16M9 9v11",
-  reviews: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
-  vendors: "M3 21V8l9-5 9 5v13M9 21v-7h6v7",
-  bookings: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
-  requests: "M4 4h16v12H8l-4 4zM8 9h8M8 12h5",
-  blog: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
-  users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8",
-};
-
-export function Icon({ name, className = "h-5 w-5" }: { name: string; className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d={ICONS[name] ?? ICONS.overview} />
-    </svg>
-  );
-}
 
 function isActive(pathname: string, href: string) {
   return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
@@ -158,6 +138,7 @@ export function AdminFrame({
           <div className="ml-auto flex items-center gap-2 sm:gap-4">{topbar}</div>
         </header>
         <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <Toaster />
       </div>
     </div>
   );
