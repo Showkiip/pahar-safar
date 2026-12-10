@@ -21,6 +21,9 @@ function reasonFrom(fd: FormData) {
 
 export async function approveVendor(vendorId: string): Promise<FormState> {
   await requireRole("ADMIN", "/admin");
+  // Identity is checked in the KYC queue, so a vendor can only be approved after it.
+  const kyc = await prisma.kyc.findFirst({ where: { user: { vendor: { id: vendorId } } }, select: { status: true } });
+  if (kyc?.status !== "APPROVED") return { error: a.kyc.kycNotApproved };
   const { count } = await prisma.vendor.updateMany({
     where: { id: vendorId, verificationStatus: { in: ["PENDING", "REJECTED"] } },
     data: { verificationStatus: "APPROVED", verificationNote: null },

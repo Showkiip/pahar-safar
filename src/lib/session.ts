@@ -8,7 +8,7 @@ import { prisma } from "./db";
 export async function getCurrentUser() {
   const session = await auth();
   if (!session?.user?.id) return null;
-  return prisma.user.findUnique({ where: { id: session.user.id }, include: { vendor: true } });
+  return prisma.user.findUnique({ where: { id: session.user.id }, include: { vendor: true, kyc: { select: { status: true, note: true } } } });
 }
 
 export async function requireUser(callbackUrl = "/") {

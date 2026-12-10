@@ -6,10 +6,12 @@ import { cache } from "react";
 import { createBooking } from "@/actions/booking";
 import { BookingPanel } from "@/components/booking-panel";
 import { JsonLd } from "@/components/json-ld";
+import { KycNotice } from "@/components/kyc-notice";
 import { LevelBadge, Rating } from "@/components/listing-card";
 import { ListingGallery } from "@/components/listing-gallery";
 import { RichText, plainText } from "@/components/rich-text";
 import { pageClass } from "@/components/ui";
+import { providerLabel } from "@/lib/accounts";
 import { configFor, displayField, isActiveCategory, peopleLimit, type FieldValues } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import { durationLabel, formatDate, todayInPakistan } from "@/lib/format";
@@ -88,6 +90,18 @@ export default async function ListingPage({ params }: Props) {
 
   const faqs = asFaqs(listing.faqs);
 
+  // Team links show only when both sides are approved and the link is confirmed.
+  const vendor = listing.vendor;
+  const links = await prisma.membership.findMany({
+    where:
+      vendor.kind === "COMPANY"
+        ? { companyId: vendor.id, status: "ACTIVE", member: { verificationStatus: "APPROVED" } }
+        : { memberId: vendor.id, status: "ACTIVE", company: { verificationStatus: "APPROVED" } },
+    orderBy: { createdAt: "asc" },
+    take: 12,
+    select: { id: true, role: true, member: { select: { displayName: true } }, company: { select: { displayName: true } } },
+  });
+
   const mode = !isLive ? "notLive" : isOwner ? "own" : user ? "book" : "login";
   const offerPrices = packages.map((p) => p.price);
 
@@ -165,7 +179,8 @@ export default async function ListingPage({ params }: Props) {
         </div>
 
         <aside className="mt-6 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:mt-0">
-          <div className="lg:sticky lg:top-4">
+          <div className="space-y-3 lg:sticky lg:top-4">
+            {mode === "book" && <KycNotice kyc={user?.kyc ?? null} />}
             <BookingPanel
               packages={packages}
               categoryKey={listing.category.key as "STAY" | "TRANSPORT" | "GUIDE"}
@@ -217,6 +232,20 @@ export default async function ListingPage({ params }: Props) {
           <section className="mt-8">
             <h2 className="text-lg font-semibold">{l.aboutVendor}</h2>
             <p className="mt-2 text-sm font-semibold">{listing.vendor.displayName}</p>
+            <p className="text-sm text-muted">
+              {providerLabel(vendor.kind, vendor.providerType)}
+              {vendor.verificationStatus === "APPROVED" && ` · ${t.accounts.idVerified}`}
+            </p>
+            {links.length > 0 && (
+              <p className="mt-1 text-sm">
+                <span className="text-muted">{vendor.kind === "COMPANY" ? t.accounts.team(links.length) : t.accounts.worksWith}: </span>
+                {links
+                  .map((link) =>
+                    vendor.kind === "COMPANY" ? `${link.member.displayName} (${t.accounts.memberRoles[link.role]})` : link.company.displayName,
+                  )
+                  .join(", ")}
+              </p>
+            )}
             {listing.vendor.avgResponseMins !== null && (
               <p className="text-sm text-muted">{l.respondsIn(durationLabel(listing.vendor.avgResponseMins))}</p>
             )}

@@ -18,14 +18,15 @@ export default async function AdminOverviewPage() {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
-  const [users, vendors, live, bookings, month, value, pendingVendors, pendingListings, byStatus, recent] = await Promise.all([
+  const [users, vendors, live, bookings, month, value, pendingKyc, pendingListings, byStatus, recent] = await Promise.all([
     prisma.user.count(),
     prisma.vendor.count({ where: { verificationStatus: "APPROVED" } }),
     prisma.listing.count({ where: { status: "LIVE" } }),
     prisma.booking.count(),
     prisma.booking.count({ where: { createdAt: { gte: monthStart } } }),
     prisma.booking.aggregate({ where: { status: "COMPLETED" }, _sum: { totalPrice: true } }),
-    prisma.vendor.count({ where: { verificationStatus: "PENDING" } }),
+    // Vendors are approved through their identity check, so this covers them too.
+    prisma.kyc.count({ where: { status: "PENDING" } }),
     prisma.listing.count({ where: { status: "PENDING" } }),
     prisma.booking.groupBy({ by: ["status"], _count: true }),
     prisma.booking.findMany({
@@ -50,12 +51,12 @@ export default async function AdminOverviewPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className={cardClass}>
           <h2 className="font-semibold">{a.needsAttention}</h2>
-          {pendingVendors + pendingListings === 0 && <p className="mt-3 text-sm text-muted">{a.allClear}</p>}
+          {pendingKyc + pendingListings === 0 && <p className="mt-3 text-sm text-muted">{a.allClear}</p>}
           <ul className="mt-3 space-y-3 text-sm">
-            {pendingVendors > 0 && (
+            {pendingKyc > 0 && (
               <li className="flex items-center justify-between gap-3">
-                {a.pendingVendorsCount(pendingVendors)}
-                <Link href="/admin/vendors" className={`${btnSecondary} px-3 py-1.5`}>{a.review}</Link>
+                {a.pendingKycCount(pendingKyc)}
+                <Link href="/admin/kyc" className={`${btnSecondary} px-3 py-1.5`}>{a.review}</Link>
               </li>
             )}
             {pendingListings > 0 && (

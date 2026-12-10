@@ -6,6 +6,11 @@ import { t } from "./strings";
 // Local-disk storage for development. To move to cloud storage, reimplement the
 // exported functions here; nothing else touches the filesystem.
 const ROOT = path.resolve(/* turbopackIgnore: true */ process.env.STORAGE_DIR ?? "./storage");
+// Hosts such as Hostinger replace the app folder on every deploy, so a relative path
+// would lose every upload. Production must point outside the app.
+if (process.env.NODE_ENV === "production" && !path.isAbsolute(process.env.STORAGE_DIR ?? "")) {
+  console.warn("STORAGE_DIR should be an absolute path outside the app folder, or uploads are lost on redeploy.");
+}
 const PUBLIC_ROOT = path.join(ROOT, "public");
 const PRIVATE_ROOT = path.join(ROOT, "private");
 const PUBLIC_URL_PREFIX = "/uploads/";

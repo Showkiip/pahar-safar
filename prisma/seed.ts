@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { qualifiesTopRated, rankScore } from "../src/lib/ranking";
+import { BASE, ensureBaseData } from "./base-data";
 import { seedBlog } from "./seed-blog";
 
 // Sample data for development. It wipes every table, so it refuses to touch
@@ -60,19 +61,38 @@ type Sample = {
   ratings: number[];
 };
 
-const BASE = "pakistan/gilgit-baltistan";
 
 const VENDORS = [
-  { key: "ridgeline", name: "Ridgeline Stays Hunza", owner: "Sample Owner One", responseMins: 35 },
-  { key: "indus", name: "Indus Bank Lodges", owner: "Sample Owner Two", responseMins: 120 },
-  { key: "meadow", name: "Meadow Camp Co.", owner: "Sample Owner Three", responseMins: 240 },
-  { key: "k4x4", name: "Karakoram 4x4", owner: "Sample Owner Four", responseMins: 20 },
-  { key: "tato", name: "Tato Road Jeeps", owner: "Sample Owner Five", responseMins: 90 },
-  { key: "astore", name: "Astore Valley Transport", owner: "Sample Owner Six", responseMins: 400 },
-  { key: "heritage", name: "Hunza Heritage Walks", owner: "Sample Owner Seven", responseMins: 45 },
-  { key: "baltoro", name: "Baltoro Trail Guides", owner: "Sample Owner Eight", responseMins: 60 },
-  { key: "nanga", name: "Nanga Base Trekkers", owner: "Sample Owner Nine", responseMins: 180 },
-];
+  { key: "ridgeline", name: "Ridgeline Stays Hunza", owner: "Sample Owner One", responseMins: 35, kind: "COMPANY", type: "HOTEL" },
+  { key: "indus", name: "Indus Bank Lodges", owner: "Sample Owner Two", responseMins: 120, kind: "COMPANY", type: "HOTEL" },
+  { key: "meadow", name: "Meadow Camp Co.", owner: "Sample Owner Three", responseMins: 240, kind: "COMPANY", type: "HOTEL" },
+  { key: "k4x4", name: "Karakoram 4x4", owner: "Sample Owner Four", responseMins: 20, kind: "COMPANY", type: "TRANSPORT" },
+  { key: "tato", name: "Tato Road Jeeps", owner: "Sample Owner Five", responseMins: 90, kind: "INDIVIDUAL", type: "DRIVER" },
+  { key: "astore", name: "Astore Valley Transport", owner: "Sample Owner Six", responseMins: 400, kind: "COMPANY", type: "TRANSPORT" },
+  { key: "heritage", name: "Hunza Heritage Walks", owner: "Sample Owner Seven", responseMins: 45, kind: "INDIVIDUAL", type: "GUIDE" },
+  { key: "baltoro", name: "Baltoro Trail Guides", owner: "Sample Owner Eight", responseMins: 60, kind: "COMPANY", type: "TOUR_OPERATOR" },
+  { key: "nanga", name: "Nanga Base Trekkers", owner: "Sample Owner Nine", responseMins: 180, kind: "INDIVIDUAL", type: "GUIDE" },
+] as const;
+
+// Sample identity details. The numbers are made up and follow only the format.
+let sampleIdCounter = 0;
+function sampleKyc(legalName: string, company?: string): Prisma.KycCreateWithoutUserInput {
+  sampleIdCounter++;
+  return {
+    status: "APPROVED",
+    legalName,
+    idType: "CNIC",
+    idNumber: `7150${String(sampleIdCounter).padStart(9, "0")}`,
+    nationality: "Pakistan",
+    dateOfBirth: new Date(`19${80 + (sampleIdCounter % 15)}-0${1 + (sampleIdCounter % 9)}-15T00:00:00Z`),
+    reviewedAt: new Date(),
+    ...(company && {
+      businessLegalName: `${company} (Pvt) Ltd`,
+      registrationNumber: `SAMPLE-${1000 + sampleIdCounter}`,
+      businessAddress: "Main Bazaar, Gilgit-Baltistan",
+    }),
+  };
+}
 
 const stay = (roomType: string, guests: number, meals: string) => ({ roomType, guests, meals });
 const jeep = (kmIncluded: number, withDriver: boolean, fuelIncluded: boolean) => ({ kmIncluded, withDriver, fuelIncluded });
@@ -248,12 +268,6 @@ const REVIEW_TEXT: Record<number, string[]> = {
   4: ["Good value overall, with a few small delays along the way.", "A solid experience and friendly people. Roads were rough but that is expected."],
 };
 
-const LOCATIONS: Record<string, string[]> = {
-  Hunza: ["Karimabad", "Aliabad", "Passu", "Gulmit"],
-  Skardu: ["Skardu Town", "Upper Kachura", "Shigar"],
-  "Fairy Meadows": ["Tato", "Beyal Camp"],
-  Astore: ["Astore Town", "Rama Meadows", "Rattu"],
-};
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 // Sample history ends a few weeks before today, so analytics has recent data.
@@ -268,6 +282,8 @@ async function main() {
   await prisma.tripRequest.deleteMany();
   await prisma.package.deleteMany();
   await prisma.vendorDocument.deleteMany();
+  await prisma.membership.deleteMany();
+  await prisma.kyc.deleteMany();
   await prisma.listing.deleteMany();
   await prisma.vendor.deleteMany();
   await prisma.user.deleteMany();
@@ -277,55 +293,38 @@ async function main() {
   await mkdir(path.join(STORAGE, "public/seed"), { recursive: true });
   await mkdir(path.join(STORAGE, "private"), { recursive: true });
 
-  const categories = Object.fromEntries(
-    await Promise.all(
-      ([
-        ["STAY", "hotels", true],
-        ["TRANSPORT", "jeeps", true],
-        ["GUIDE", "guides", true],
-        ["TOUR_PACKAGE", "tour-packages", false],
-        ["ACTIVITY", "activities", false],
-      ] as const).map(async ([key, s, active]) => [key, await prisma.category.create({ data: { key, slug: s, active } })]),
-    ),
-  );
-
-  const country = await prisma.location.create({ data: { type: "COUNTRY", name: "Pakistan", slug: "pakistan", path: "pakistan" } });
-  const region = await prisma.location.create({
-    data: { type: "REGION", name: "Gilgit-Baltistan", slug: "gilgit-baltistan", path: BASE, parentId: country.id },
-  });
-  const locationIds: Record<string, string> = {};
-  for (const [cityName, areas] of Object.entries(LOCATIONS)) {
-    const cityPath = `${BASE}/${slug(cityName)}`;
-    const city = await prisma.location.create({
-      data: { type: "CITY", name: cityName, slug: slug(cityName), path: cityPath, parentId: region.id },
-    });
-    locationIds[cityPath] = city.id;
-    for (const areaName of areas) {
-      const areaPath = `${cityPath}/${slug(areaName)}`;
-      const area = await prisma.location.create({
-        data: { type: "AREA", name: areaName, slug: slug(areaName), path: areaPath, parentId: city.id },
-      });
-      locationIds[areaPath] = area.id;
-    }
-  }
+  const { categories, locationIds } = await ensureBaseData(prisma);
 
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
   await prisma.user.create({ data: { name: "Site Admin", email: "admin@paharsafar.test", passwordHash, role: "ADMIN" } });
-  const tourists = await Promise.all(
-    ["Ayesha", "Bilal", "Sana", "Omar", "Hira", "Danish", "Mariam"].map((name) =>
-      prisma.user.create({ data: { name: `${name} Sample`, email: `${name.toLowerCase()}@paharsafar.test`, passwordHash } }),
-    ),
-  );
+  // Sana has not verified yet and Hira is waiting for review, so both states can be tried.
+  const tourists = [];
+  for (const name of ["Ayesha", "Bilal", "Sana", "Omar", "Hira", "Danish", "Mariam"]) {
+    const kyc = name === "Sana" ? undefined : { ...sampleKyc(`${name} Sample`), ...(name === "Hira" && { status: "PENDING" as const, reviewedAt: null }) };
+    tourists.push(
+      await prisma.user.create({
+        data: { name: `${name} Sample`, email: `${name.toLowerCase()}@paharsafar.test`, passwordHash, ...(kyc && { kyc: { create: kyc } }) },
+      }),
+    );
+  }
 
   const vendorIds: Record<string, { id: string; responseMins: number }> = {};
   for (const [i, v] of VENDORS.entries()) {
     const user = await prisma.user.create({
-      data: { name: v.owner, email: `${v.key}@paharsafar.test`, passwordHash, role: "VENDOR" },
+      data: {
+        name: v.owner,
+        email: `${v.key}@paharsafar.test`,
+        passwordHash,
+        role: "VENDOR",
+        kyc: { create: sampleKyc(v.owner, v.kind === "COMPANY" ? v.name : undefined) },
+      },
     });
     const vendor = await prisma.vendor.create({
       data: {
         userId: user.id,
         displayName: v.name,
+        kind: v.kind,
+        providerType: v.type,
         phone: `+92300000${String(1000 + i)}`,
         verificationStatus: "APPROVED",
         level: "VERIFIED",
@@ -543,6 +542,8 @@ async function main() {
       vendor: {
         create: {
           displayName: "Gulmit Homestay",
+          kind: "COMPANY",
+          providerType: "HOTEL",
           phone: "+923000009999",
           verificationStatus: "PENDING",
           payoutMethod: "EASYPAISA",
@@ -557,8 +558,20 @@ async function main() {
     path.join(STORAGE, "private", placeholderKey),
     Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"),
   );
-  await prisma.vendorDocument.create({
-    data: { vendorId: pendingUser.vendor!.id, type: "CNIC", storageKey: placeholderKey, contentType: "image/png" },
+  await prisma.kyc.create({
+    data: {
+      ...sampleKyc("Sample Owner Pending", "Gulmit Homestay"),
+      status: "PENDING",
+      reviewedAt: null,
+      user: { connect: { id: pendingUser.id } },
+      documents: {
+        create: (["ID_FRONT", "ID_BACK", "SELFIE", "BUSINESS_REGISTRATION"] as const).map((type) => ({
+          type,
+          storageKey: placeholderKey,
+          contentType: "image/png",
+        })),
+      },
+    },
   });
   const pendingSlug = "homestay-with-orchard-in-gulmit";
   const pendingFile = `${pendingSlug}-1.svg`;
@@ -594,6 +607,18 @@ async function main() {
   // Spreads sample signups over recent months.
   await prisma.$executeRaw`UPDATE "User" SET "createdAt" = now() - (random() * interval '110 days')`;
   await prisma.$executeRaw`UPDATE "Vendor" v SET "createdAt" = u."createdAt" FROM "User" u WHERE u.id = v."userId"`;
+
+  // Guides and drivers who work with companies: two confirmed links, one person who
+  // works with two companies, and one request waiting for the company to answer.
+  const idOf = (key: string) => vendorIds[key].id;
+  await prisma.membership.createMany({
+    data: [
+      { companyId: idOf("ridgeline"), memberId: idOf("heritage"), role: "GUIDE", status: "ACTIVE", requestedBy: "COMPANY" },
+      { companyId: idOf("baltoro"), memberId: idOf("heritage"), role: "GUIDE", status: "ACTIVE", requestedBy: "MEMBER" },
+      { companyId: idOf("k4x4"), memberId: idOf("tato"), role: "DRIVER", status: "ACTIVE", requestedBy: "COMPANY" },
+      { companyId: idOf("baltoro"), memberId: idOf("nanga"), role: "GUIDE", status: "PENDING", requestedBy: "MEMBER" },
+    ],
+  });
 
   await seedBlog(prisma);
 

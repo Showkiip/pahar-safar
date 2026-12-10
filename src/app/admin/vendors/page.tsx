@@ -6,6 +6,7 @@ import { AdminSearch, AdminShell, FilterChips } from "@/components/admin-shell";
 import { ActionButton, ActionForm, SubmitButton, TextInput } from "@/components/form";
 import { Pagination } from "@/components/pagination";
 import { cardClass } from "@/components/ui";
+import { providerLabel } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -66,7 +67,9 @@ export default async function AdminVendorsPage({ searchParams }: Props) {
       <ul className="space-y-3">
         {vendors.map((vendor) => (
           <li key={vendor.id} className={cardClass}>
-            <p className="font-semibold">{vendor.displayName}</p>
+            <p className="font-semibold">
+              {vendor.displayName} <span className="text-sm font-normal text-muted">· {providerLabel(vendor.kind, vendor.providerType)}</span>
+            </p>
             <p className="text-sm text-muted">
               {vendor.user.name}
               {vendor.user.email && ` · ${vendor.user.email}`} · {t.seo.count(vendor._count.listings)}
@@ -87,7 +90,11 @@ export default async function AdminVendorsPage({ searchParams }: Props) {
               ))}
             </ul>
             <div className="mt-3 flex flex-wrap items-start gap-3">
-              {status === "pending" && <ActionButton action={approveVendor.bind(null, vendor.id)} variant="primary">{a.approve}</ActionButton>}
+              {(status === "pending" || status === "unsubmitted") && (
+                <Link href={`/admin/kyc?${new URLSearchParams({ q: vendor.user.email ?? vendor.displayName })}`} className="font-semibold text-accent hover:underline">
+                  {a.kyc.reviewKyc}
+                </Link>
+              )}
               {status === "rejected" && <ActionButton action={approveVendor.bind(null, vendor.id)} variant="primary">{a.reinstate}</ActionButton>}
               {(status === "pending" || status === "approved") && (
                 <ActionForm action={rejectVendor.bind(null, vendor.id)} className="flex-1 basis-60 space-y-2">

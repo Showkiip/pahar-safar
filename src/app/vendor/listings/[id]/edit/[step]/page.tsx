@@ -60,6 +60,7 @@ export default async function EditListingPage({ params, searchParams }: Props) {
             phone={vendor.phone ?? ""}
             payoutMethod={vendor.payoutMethod ?? ""}
             payoutAccount={vendor.payoutAccount ?? ""}
+            vendorApproved={vendor.verificationStatus === "APPROVED"}
           />
         );
       }

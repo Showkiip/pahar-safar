@@ -89,6 +89,54 @@ enum BookingActor {
   VENDOR
 }
 
+// A company is a registered business (hotel, agency, operator, transport firm). An
+// individual is a person working on their own, who can also work with companies.
+enum AccountKind {
+  INDIVIDUAL
+  COMPANY
+}
+
+// Which types fit which kind is decided in src/lib/accounts.ts.
+enum ProviderType {
+  HOTEL
+  TRAVEL_AGENCY
+  TOUR_OPERATOR
+  TRANSPORT
+  GUIDE
+  DRIVER
+}
+
+enum IdType {
+  CNIC
+  PASSPORT
+}
+
+enum KycDocType {
+  ID_FRONT
+  ID_BACK
+  SELFIE
+  BUSINESS_REGISTRATION
+  TOURISM_LICENSE
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  ENDED
+}
+
+enum MembershipSide {
+  COMPANY
+  MEMBER
+}
+
+enum MemberRole {
+  GUIDE
+  DRIVER
+  TOUR_OPERATOR
+  STAFF
+}
+
 // A request past its expiresAt is shown as expired while still OPEN, so no
 // background job is needed.
 enum TripRequestStatus {
@@ -120,6 +168,47 @@ model User {
   reviews        Review[]
   notifications  Notification[]
   tripRequests   TripRequest[]
+  kyc            Kyc?
+}
+
+// Identity check for every account. No row means not submitted. For a vendor, approving
+// this also approves the vendor, so there is one review, not two.
+model Kyc {
+  id                   String             @id @default(cuid())
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status               VerificationStatus @default(PENDING)
+  note                 String?
+  legalName            String
+  idType               IdType
+  // CNIC as 13 digits, passport in capitals without spaces.
+  idNumber             String
+  nationality          String
+  dateOfBirth          DateTime           @db.Date
+  // Company accounts only.
+  businessLegalName    String?
+  registrationNumber   String?
+  tourismLicenseNumber String?
+  businessAddress      String?
+  submittedAt          DateTime           @default(now())
+  reviewedAt           DateTime?
+  documents            KycDocument[]
+
+  @@index([status, submittedAt])
+  @@index([idType, idNumber])
+}
+
+// Stored in the private file area, served only through the admin route.
+model KycDocument {
+  id          String     @id @default(cuid())
+  kycId       String
+  kyc         Kyc        @relation(fields: [kycId], references: [id], onDelete: Cascade)
+  type        KycDocType
+  storageKey  String
+  contentType String
+  createdAt   DateTime   @default(now())
+
+  @@index([kycId])
 }
 
 // Stores a message type and its values, not finished text, so it can be shown in
@@ -147,6 +236,9 @@ model Vendor {
   userId             String             @unique
   user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   displayName        String
+  kind               AccountKind        @default(INDIVIDUAL)
+  // Empty for accounts made before account types existed.
+  providerType       ProviderType?
   phone              String?
   level              VendorLevel        @default(NEW)
   verificationStatus VerificationStatus @default(UNSUBMITTED)
@@ -159,8 +251,31 @@ model Vendor {
   listings           Listing[]
   documents          VendorDocument[]
   offers             Offer[]
+  members            Membership[]       @relation("CompanyMembers")
+  memberships        Membership[]       @relation("MemberOf")
 
   @@index([verificationStatus])
+  @@index([kind, verificationStatus])
+}
+
+// Links an individual (guide, driver, operator) to a company they work with. One side
+// asks and the other confirms, so nobody can claim a company on their own. A person
+// can work with several companies.
+model Membership {
+  id          String           @id @default(cuid())
+  companyId   String
+  company     Vendor           @relation("CompanyMembers", fields: [companyId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      Vendor           @relation("MemberOf", fields: [memberId], references: [id], onDelete: Cascade)
+  role        MemberRole
+  status      MembershipStatus @default(PENDING)
+  requestedBy MembershipSide
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([companyId, memberId])
+  @@index([memberId, status])
+  @@index([companyId, status])
 }
 
 // Kept out of the public file area: served only through the admin route.

@@ -9,6 +9,7 @@ export type AdminSection = keyof typeof t.admin.nav;
 const HREFS: Record<AdminSection, string> = {
   overview: "/admin",
   analytics: "/admin/analytics",
+  kyc: "/admin/kyc",
   vendors: "/admin/vendors",
   listings: "/admin/listings",
   bookings: "/admin/bookings",

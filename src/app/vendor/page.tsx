@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KycNotice } from "@/components/kyc-notice";
 import { VendorTabs } from "@/components/vendor-tabs";
+import { providerLabel } from "@/lib/accounts";
 import { btnDark, btnSecondary, pageClass } from "@/components/ui";
 import { LevelBadge } from "@/components/listing-card";
 import { prisma } from "@/lib/db";
@@ -35,7 +37,7 @@ export default async function VendorHomePage() {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const scope = { listing: { vendorId: vendor.id } };
 
-  const [requests, active, activeSum, earned, liveCount, cnicCount, reviews] = await Promise.all([
+  const [requests, active, activeSum, earned, liveCount, kyc, reviews] = await Promise.all([
     prisma.booking.findMany({
       where: { ...scope, status: "REQUESTED" },
       orderBy: { createdAt: "desc" },
@@ -51,14 +53,14 @@ export default async function VendorHomePage() {
     prisma.booking.aggregate({ where: { ...scope, status: "CONFIRMED" }, _sum: { totalPrice: true } }),
     prisma.booking.aggregate({ where: { ...scope, status: "COMPLETED", endDate: { gte: monthStart } }, _sum: { totalPrice: true } }),
     prisma.listing.count({ where: { vendorId: vendor.id, status: "LIVE" } }),
-    prisma.vendorDocument.count({ where: { vendorId: vendor.id, type: "CNIC" } }),
+    prisma.kyc.findUnique({ where: { userId: vendor.userId }, select: { status: true, note: true } }),
     prisma.review.aggregate({ where: { ...scope, hidden: false }, _avg: { rating: true }, _count: true }),
   ]);
 
   const items = [
     { label: v.strengthItems.phone, done: Boolean(vendor.phone) },
     { label: v.strengthItems.payout, done: Boolean(vendor.payoutAccount) },
-    { label: v.strengthItems.cnic, done: cnicCount > 0 },
+    { label: v.strengthItems.kyc, done: Boolean(kyc) && kyc?.status !== "REJECTED" },
     { label: v.strengthItems.verified, done: vendor.verificationStatus === "APPROVED" },
     { label: v.strengthItems.live, done: liveCount > 0 },
     { label: v.strengthItems.review, done: reviews._count > 0 },
@@ -71,6 +73,11 @@ export default async function VendorHomePage() {
     <div className="-mb-16 bg-white pb-12">
       <div className={`${pageClass} py-6`}>
         <VendorTabs active="home" />
+        {vendor.verificationStatus !== "APPROVED" && (
+          <div className="mt-6">
+            <KycNotice kyc={kyc} vendor />
+          </div>
+        )}
 
         <div className={`${cardClass} mt-6 flex flex-wrap items-center gap-4`}>
           <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-xl font-semibold text-accent-dark">
@@ -78,7 +85,9 @@ export default async function VendorHomePage() {
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-semibold">{vendor.displayName}</h1>
-            <p className="text-sm text-muted">{v.verification[vendor.verificationStatus]}</p>
+            <p className="text-sm text-muted">
+              {providerLabel(vendor.kind, vendor.providerType)} · {v.verification[vendor.verificationStatus]}
+            </p>
             {vendor.verificationNote && <p className="text-sm text-danger">{vendor.verificationNote}</p>}
           </div>
           <LevelBadge level={vendor.level} />

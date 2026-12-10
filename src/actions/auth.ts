@@ -6,7 +6,9 @@ import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn, signOut, unstable_update } from "@/auth";
 import { prisma } from "@/lib/db";
+import { refreshVendor } from "@/lib/metrics";
 import type { FormState } from "@/lib/form";
+import { parseAccountType } from "@/lib/accounts";
 import { normalizeIdentifier, safeCallback } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -33,7 +35,19 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   );
 }
 
-async function createAccount(fd: FormData, vendorName: string | null, redirectTo: string): Promise<FormState> {
+// Reads the business name and account type for a vendor account.
+function readVendor(fd: FormData) {
+  const displayName = String(fd.get("displayName") ?? "").trim();
+  const type = parseAccountType(fd.get("accountType"));
+  const fieldErrors: Record<string, string> = {};
+  if (!BUSINESS_NAME.test(displayName)) fieldErrors.displayName = e.businessName;
+  if (!type) fieldErrors.accountType = e.accountType;
+  return { fieldErrors, vendor: type ? { displayName: displayName.slice(0, 60), ...type } : null };
+}
+
+type VendorInput = NonNullable<ReturnType<typeof readVendor>["vendor"]>;
+
+async function createAccount(fd: FormData, vendorForm: ReturnType<typeof readVendor> | null, redirectTo: string): Promise<FormState> {
   const name = String(fd.get("name") ?? "").trim();
   const identifier = String(fd.get("identifier") ?? "");
   const password = String(fd.get("password") ?? "");
@@ -43,8 +57,9 @@ async function createAccount(fd: FormData, vendorName: string | null, redirectTo
   if (!PERSON_NAME.test(name)) fieldErrors.name = e.name;
   if (!where) fieldErrors.identifier = e.identifier;
   if (password.length < 8 || password.length > 72) fieldErrors.password = e.password;
-  if (vendorName !== null && !BUSINESS_NAME.test(vendorName)) fieldErrors.displayName = e.businessName;
-  if (Object.keys(fieldErrors).length || !where) return { fieldErrors };
+  Object.assign(fieldErrors, vendorForm?.fieldErrors);
+  const vendor: VendorInput | null = vendorForm?.vendor ?? null;
+  if (Object.keys(fieldErrors).length || !where || (vendorForm && !vendor)) return { fieldErrors };
 
   try {
     await prisma.user.create({
@@ -52,10 +67,8 @@ async function createAccount(fd: FormData, vendorName: string | null, redirectTo
         name: name.slice(0, 80),
         ...where,
         passwordHash: await bcrypt.hash(password, 10),
-        role: vendorName !== null ? "VENDOR" : "TOURIST",
-        ...(vendorName !== null && {
-          vendor: { create: { displayName: vendorName.slice(0, 60), phone: "phone" in where ? where.phone : null } },
-        }),
+        role: vendor ? "VENDOR" : "TOURIST",
+        ...(vendor && { vendor: { create: { ...vendor, phone: "phone" in where ? where.phone : null } } }),
       },
     });
   } catch (error) {
@@ -72,7 +85,7 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
 }
 
 export async function vendorSignUpAction(_: FormState, fd: FormData): Promise<FormState> {
-  return createAccount(fd, String(fd.get("displayName") ?? "").trim(), "/vendor");
+  return createAccount(fd, readVendor(fd), "/verification");
 }
 
 export async function upgradeToVendorAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -81,15 +94,24 @@ export async function upgradeToVendorAction(_: FormState, fd: FormData): Promise
   if (user.role === "VENDOR") redirect("/vendor");
   if (user.role !== "TOURIST") return { error: t.common.somethingWrong };
 
-  const displayName = String(fd.get("displayName") ?? "").trim();
-  if (!BUSINESS_NAME.test(displayName)) return { fieldErrors: { displayName: e.businessName } };
+  const { fieldErrors, vendor } = readVendor(fd);
+  if (!vendor) return { fieldErrors };
 
-  await prisma.user.update({
+  // An individual whose identity is already verified is approved straight away.
+  const preApproved = user.kyc?.status === "APPROVED" && vendor.kind === "INDIVIDUAL";
+  const updated = await prisma.user.update({
     where: { id: user.id },
-    data: { role: "VENDOR", vendor: { create: { displayName: displayName.slice(0, 60), phone: user.phone } } },
+    data: {
+      role: "VENDOR",
+      vendor: { create: { ...vendor, phone: user.phone, ...(preApproved && { verificationStatus: "APPROVED" as const }) } },
+    },
+    include: { vendor: { select: { id: true } } },
   });
+  if (preApproved && updated.vendor) await refreshVendor(updated.vendor.id);
   await unstable_update({});
-  redirect("/vendor");
+  // A company needs its business details checked, so an approved personal check is
+  // not enough. An individual's existing check still covers them.
+  redirect(preApproved ? "/vendor" : "/verification");
 }
 
 export async function signOutAction() {

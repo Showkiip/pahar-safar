@@ -276,6 +276,7 @@ export function VerificationStep({
   phone,
   payoutMethod,
   payoutAccount,
+  vendorApproved,
 }: {
   listingId: string;
   categoryKey: ActiveCategoryKey;
@@ -283,6 +284,7 @@ export function VerificationStep({
   phone: string;
   payoutMethod: string;
   payoutAccount: string;
+  vendorApproved: boolean;
 }) {
   const config = CATEGORY_CONFIG[categoryKey];
   const docs = [
@@ -294,6 +296,12 @@ export function VerificationStep({
       <div className={cardClass}>
         <h1 className="text-xl font-semibold">{w.verifyTitle}</h1>
         <p className="mb-8 mt-1 text-sm text-muted">{w.docPrivacy}</p>
+        {!vendorApproved && (
+          <p className="-mt-4 mb-8 rounded bg-amber-50 p-3 text-sm text-amber-900">
+            {w.kycFirst}{" "}
+            <Link href="/verification" className="font-semibold underline">{t.kyc.start}</Link>
+          </p>
+        )}
         <RowLayout>
           {docs.map(({ type, optional }) => (
             <FileInput

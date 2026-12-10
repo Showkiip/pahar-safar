@@ -346,7 +346,6 @@ export async function submitForApproval(listingId: string, _: FormState, fd: For
         phone,
         payoutMethod: payoutMethod as "JAZZCASH" | "EASYPAISA" | "BANK",
         payoutAccount,
-        ...(vendor.verificationStatus !== "APPROVED" && { verificationStatus: "PENDING", verificationNote: null }),
       },
     }),
     prisma.listing.update({ where: { id: listingId }, data: { status: "PENDING", rejectionReason: null } }),

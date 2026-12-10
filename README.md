@@ -1,6 +1,7 @@
 # Pahar Safar
 
 Marketplace for hotels, jeeps and guides in Gilgit-Baltistan. This is Phase 1 (MVP).
+To put it online, see [DEPLOY.md](DEPLOY.md).
 
 ## Run it
 
@@ -19,11 +20,17 @@ npm run dev                 # http://localhost:3000
 
 All use the password `password123`.
 
-| Role    | Login                       |
-| ------- | --------------------------- |
-| Admin   | `admin@paharsafar.test`     |
-| Vendor  | `ridgeline@paharsafar.test` |
-| Tourist | `ayesha@paharsafar.test`    |
+| Role                                  | Login                       |
+| ------------------------------------- | --------------------------- |
+| Admin                                 | `admin@paharsafar.test`     |
+| Company (hotel) with a guide on team  | `ridgeline@paharsafar.test` |
+| Company (tour operator), 1 join request waiting | `baltoro@paharsafar.test` |
+| Individual guide, works with 2 companies | `heritage@paharsafar.test` |
+| Individual driver                     | `tato@paharsafar.test`      |
+| Vendor waiting for identity review    | `pending@paharsafar.test`   |
+| Tourist, verified                     | `ayesha@paharsafar.test`    |
+| Tourist, not verified yet             | `sana@paharsafar.test`      |
+| Tourist, waiting for review           | `hira@paharsafar.test`      |
 
 Seed data is fictional: vendors, reviews and the mountain illustrations used as
 photos. `db:seed` wipes every table and refuses to run against a non-local database.
@@ -49,7 +56,37 @@ photos. `db:seed` wipes every table and refuses to run against a non-local datab
 - Saving any wizard step on a live listing takes it offline until an admin approves it again.
 - A listing can be approved only after its vendor is approved.
 - Either the tourist or the vendor can mark a booking completed once its end date has passed.
-- CNIC, license and vehicle papers are stored outside the public file area and only admins can open them.
+- Identity documents, licences and vehicle papers are stored outside the public file area and only admins can open them.
+
+## Account types, identity checks and teams
+
+Vendors choose an account type when they sign up:
+
+- **Company**: hotel or guest house, travel agency, tour operator company, transport company.
+- **Individual**: tour guide, driver or jeep owner, freelance tour operator.
+
+**Identity check (KYC).** Everyone verifies once at `/verification`: full name, CNIC or
+passport number, date of birth (18 or older), photos of the ID (front and back for a
+CNIC, the photo page for a passport) and a selfie holding the ID. Companies also give
+the registered business name, registration or NTN number, address and certificate, and
+optionally a tourism licence. Files are stored privately and only admins can open them,
+at `/admin/kyc`.
+
+- Tourists can book and post trip requests once they have **submitted** the check, so
+  the review queue never blocks them. A rejected check blocks them until they fix it.
+- For a vendor, the identity check **is** the vendor approval: approving it approves the
+  vendor, and rejecting it takes their listings offline. Listings still need their own
+  approval. Driver's licence and vehicle papers are still asked for per listing.
+- The admin sees a warning when the same ID number appears on more than one account.
+- A verified person cannot edit their check. A verified person who later opens a
+  company account is asked for the business details only.
+
+**Teams.** At `/vendor/team`, a company adds guides, drivers and operators by the email
+or phone they sign in with, and an individual searches for approved companies and asks
+to join. The other side confirms, so nobody can claim a company on their own. One
+person can work with several companies. Confirmed links between approved accounts show
+on listing pages ("Works with ..." or "3 team members"). Rules are in
+`src/lib/accounts.ts`.
 
 ## Trip requests (offers from vendors)
 
@@ -94,6 +131,12 @@ sitemap and share images are all built from it.
 
 `npm run db:seed:blog` adds the sample articles to a local database without removing
 anything.
+
+## Database changes
+
+Locally, `npm run db:push` keeps the database in step with `prisma/schema.prisma`.
+Production uses migrations in `prisma/migrations` (`npm run db:migrate`), so add one with
+`npx prisma migrate dev --name what-changed` for every schema change you ship.
 
 ## Checks
 

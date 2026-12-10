@@ -3,6 +3,7 @@
 import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
@@ -47,6 +48,7 @@ function readNote(fd: FormData, max: number, errors: Record<string, string>) {
 
 export async function createTripRequest(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/requests/new");
+  if (!canTransact(kycState(user.kyc))) return { error: t.kyc.needed };
   const fieldErrors: Record<string, string> = {};
 
   const categories = await getActiveCategories();

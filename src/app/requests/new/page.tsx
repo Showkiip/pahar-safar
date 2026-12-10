@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createTripRequest } from "@/actions/trip-request";
 import { ActionForm, SelectInput, SubmitButton, TextArea, TextInput } from "@/components/form";
+import { KycNotice } from "@/components/kyc-notice";
 import { pageClass } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { todayInPakistan } from "@/lib/format";
@@ -30,6 +31,9 @@ export default async function NewTripRequestPage() {
       <Link href="/requests" className="text-sm text-accent hover:underline">← {r.backToList}</Link>
       <h1 className="mt-3 text-2xl font-bold">{r.newTitle}</h1>
       <p className="mt-2 text-sm text-muted">{r.newIntro}</p>
+      <div className="mt-4 empty:hidden">
+        <KycNotice kyc={user.kyc} />
+      </div>
 
       <ActionForm action={createTripRequest} className="mt-6 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">

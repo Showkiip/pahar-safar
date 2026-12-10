@@ -4,6 +4,7 @@ import type { BookingStatus, Prisma } from "@prisma/client";
 import { Prisma as PrismaRuntime } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory, peopleLimit, type FieldValues } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
@@ -28,6 +29,7 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
   });
   if (!listing || listing.status !== "LIVE" || !isActiveCategory(listing.category.key)) return { error: e.unavailable };
   if (user.vendor?.id === listing.vendorId) return { error: e.own };
+  if (!canTransact(kycState(user.kyc))) return { error: t.kyc.needed };
 
   const fieldErrors: Record<string, string> = {};
   const pkg = listing.packages.find((p) => p.id === fd.get("packageId"));
