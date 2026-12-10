@@ -7,10 +7,18 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// MODERATOR is staff who review identity checks, listings and reviews but cannot
+// manage users, vendors or the blog. Permissions per role are in src/lib/permissions.ts.
 enum Role {
   TOURIST
   VENDOR
+  MODERATOR
   ADMIN
+}
+
+enum AuthTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
 }
 
 enum VendorLevel {
@@ -154,21 +162,53 @@ enum OfferStatus {
 }
 
 model User {
-  id             String         @id @default(cuid())
-  name           String
-  email          String?        @unique
-  phone          String?        @unique
-  passwordHash   String
-  role           Role           @default(TOURIST)
+  id                String         @id @default(cuid())
+  name              String
+  email             String?        @unique
+  phone             String?        @unique
+  passwordHash      String
+  role              Role           @default(TOURIST)
+  emailVerifiedAt   DateTime?
+  // Sessions started before this are no longer accepted.
+  passwordChangedAt DateTime?
+  // Set by "sign out of all devices"; sessions started before it are refused too.
+  sessionsRevokedAt DateTime?
+  // Wrong passwords in a row; the account is locked for a while after too many.
+  failedLogins      Int            @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
   // Off means in-app only: no WhatsApp or email.
-  notifyExternal Boolean        @default(true)
-  createdAt      DateTime       @default(now())
-  vendor         Vendor?
-  bookings       Booking[]
-  reviews        Review[]
-  notifications  Notification[]
-  tripRequests   TripRequest[]
-  kyc            Kyc?
+  notifyExternal    Boolean        @default(true)
+  createdAt         DateTime       @default(now())
+  vendor            Vendor?
+  bookings          Booking[]
+  reviews           Review[]
+  notifications     Notification[]
+  tripRequests      TripRequest[]
+  kyc               Kyc?
+  authTokens        AuthToken[]
+}
+
+// Single-use links sent by email. Only a SHA-256 hash of the token is stored, so a
+// database leak does not let anyone use the links.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([userId, type])
+}
+
+// Counts attempts per key (such as "login-ip:1.2.3.4") inside a time window.
+model RateLimit {
+  key     String   @id @db.Char(64)
+  count   Int
+  resetAt DateTime
 }
 
 // Identity check for every account. No row means not submitted. For a vendor, approving

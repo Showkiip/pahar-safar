@@ -29,6 +29,7 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
   });
   if (!listing || listing.status !== "LIVE" || !isActiveCategory(listing.category.key)) return { error: e.unavailable };
   if (user.vendor?.id === listing.vendorId) return { error: e.own };
+  if (!user.emailVerifiedAt) return { error: t.auth.verifyNeeded };
   if (!canTransact(kycState(user.kyc))) return { error: t.kyc.needed };
 
   const fieldErrors: Record<string, string> = {};

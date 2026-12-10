@@ -1,21 +1,17 @@
 import Link from "next/link";
 import { signOutAction } from "@/actions/auth";
-import { auth } from "@/auth";
-import { canTransact, kycState } from "@/lib/accounts";
+import { nextStep } from "@/lib/accounts";
+import { homeFor, isStaff } from "@/lib/permissions";
+import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { t } from "@/lib/strings";
 import { btnPrimary, inputClass, pageClass } from "./ui";
 
 export async function Header() {
-  const session = await auth();
-  const user = session?.user;
-  const [unread, kyc] = user
-    ? await Promise.all([
-        prisma.notification.count({ where: { userId: user.id, readAt: null } }),
-        prisma.kyc.findUnique({ where: { userId: user.id }, select: { status: true } }),
-      ])
-    : [0, null];
-  const needsKyc = Boolean(user && user.role !== "ADMIN" && !canTransact(kycState(kyc)));
+  // The same check pages use, so a session ended by a password change shows as signed out.
+  const user = await getCurrentUser();
+  const unread = user ? await prisma.notification.count({ where: { userId: user.id, readAt: null } }) : 0;
+  const step = user && !isStaff(user.role) ? nextStep(user) : null;
   const n = t.nav;
   const linkClass = "text-sm font-medium hover:underline";
 
@@ -56,9 +52,12 @@ export async function Header() {
           )}
           {user && (
             <>
-              {needsKyc && (
-                <Link href="/verification" className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-200">
-                  {n.verify}
+              {step && (
+                <Link
+                  href={step === "email" ? "/verify-email" : "/verification"}
+                  className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-200"
+                >
+                  {step === "email" ? n.confirmEmail : n.verify}
                 </Link>
               )}
               <Link href="/notifications" prefetch={false} aria-label={t.notifications.bell(unread)} className="relative">
@@ -71,22 +70,14 @@ export async function Header() {
                   </span>
                 )}
               </Link>
-              <Link href="/bookings" className={linkClass}>
-                {n.myBookings}
-              </Link>
-              <Link href={user.role === "VENDOR" ? "/vendor/requests" : "/requests"} className={`${linkClass} hidden sm:inline`}>
-                {n.tripRequests}
-              </Link>
-              {user.role === "VENDOR" && (
-                <Link href="/vendor" className={linkClass}>
-                  {n.dashboard}
+              {!isStaff(user.role) && (
+                <Link href={user.role === "VENDOR" ? "/vendor/requests" : "/requests"} className={`${linkClass} hidden sm:inline`}>
+                  {n.tripRequests}
                 </Link>
               )}
-              {user.role === "ADMIN" && (
-                <Link href="/admin" className={linkClass}>
-                  {n.admin}
-                </Link>
-              )}
+              <Link href={homeFor(user.role)} className={linkClass}>
+                {isStaff(user.role) ? n.admin : user.role === "VENDOR" ? n.dashboard : n.myAccount}
+              </Link>
               <form action={signOutAction}>
                 <button type="submit" className={linkClass}>
                   {n.signOut}

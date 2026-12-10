@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { KycForm } from "@/components/kyc-form";
+import { AccountNav } from "@/components/account-nav";
 import { pageClass } from "@/components/ui";
 import { formatIdNumber, kycState } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
+import { isStaff } from "@/lib/permissions";
 import { toDateString, todayInPakistan } from "@/lib/format";
 import { requireUser } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -19,7 +21,7 @@ const STATUS_STYLE = {
 
 export default async function VerificationPage() {
   const user = await requireUser("/verification");
-  if (user.role === "ADMIN") redirect("/admin");
+  if (isStaff(user.role)) redirect("/admin");
   const kyc = await prisma.kyc.findUnique({ where: { userId: user.id }, include: { documents: { select: { type: true } } } });
   const k = t.kyc;
   const state = kycState(kyc);
@@ -29,7 +31,8 @@ export default async function VerificationPage() {
 
   return (
     <div className={`${pageClass} max-w-3xl py-6`}>
-      <h1 className="text-2xl font-bold">{k.title}</h1>
+      <h1 className="mb-4 text-2xl font-bold">{k.title}</h1>
+      <AccountNav active="verification" role={user.role} />
       <p className="mt-2 text-sm text-muted">{k.intro}</p>
 
       <div className={`mt-4 rounded-lg p-4 text-sm font-medium ${STATUS_STYLE[addingBusiness ? "UNSUBMITTED" : state]}`}>

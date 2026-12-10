@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountNav } from "@/components/account-nav";
 import { completeBooking, submitReview, touristCancelBooking } from "@/actions/booking";
 import { ActionButton, ActionForm, SelectInput, SubmitButton, TextArea } from "@/components/form";
 import { btnPrimary, cardClass, pageClass } from "@/components/ui";
@@ -27,7 +28,8 @@ export default async function BookingsPage() {
 
   return (
     <div className={`${pageClass} max-w-3xl py-6`}>
-      <h1 className="text-2xl font-bold">{b.myBookings}</h1>
+      <h1 className="mb-4 text-2xl font-bold">{b.myBookings}</h1>
+      <AccountNav active="bookings" role={user.role} />
       {bookings.length === 0 && (
         <div className="py-16 text-center">
           <p className="text-muted">{b.empty}</p>

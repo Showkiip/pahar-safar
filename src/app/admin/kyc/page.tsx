@@ -9,7 +9,7 @@ import { cardClass } from "@/components/ui";
 import { ageOn, formatIdNumber, providerLabel } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
 import { formatDate, toDateString, todayInPakistan } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.nav.kyc, robots: { index: false } };
@@ -20,7 +20,7 @@ const STATUS: Record<string, VerificationStatus> = { pending: "PENDING", approve
 type Props = { searchParams: Promise<{ status?: string; q?: string; page?: string }> };
 
 export default async function AdminKycPage({ searchParams }: Props) {
-  await requireRole("ADMIN", "/admin/kyc");
+  await requirePermission("kyc.review", "/admin/kyc");
   const a = t.admin;
   const ak = a.kyc;
   const k = t.kyc;

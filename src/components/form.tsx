@@ -46,6 +46,8 @@ export function ActionForm({
   const state: FormState = {
     fieldErrors: remaining,
     error: hadFieldErrors && !Object.keys(remaining).length ? undefined : submitted.error,
+    notice: submitted.notice,
+    devLink: submitted.devLink,
   };
 
   function onEdit(event: FormEvent<HTMLFormElement>) {
@@ -68,6 +70,19 @@ export function ActionForm({
         {state.error && (
           <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-danger">
             {state.error}
+          </p>
+        )}
+        {state.notice && (
+          <p role="status" className="mb-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
+            {state.notice}
+          </p>
+        )}
+        {state.devLink && (
+          <p className="mb-3 break-all rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {t.auth.devLink}{" "}
+            <a href={state.devLink} className="font-semibold underline">
+              {state.devLink}
+            </a>
           </p>
         )}
         {children}

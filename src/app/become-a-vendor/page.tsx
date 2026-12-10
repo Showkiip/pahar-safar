@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { upgradeToVendorAction, vendorSignUpAction } from "@/actions/auth";
 import { AuthShell } from "@/components/auth-shell";
 import { ActionForm, SelectInput, SubmitButton, TextInput } from "@/components/form";
+import { SignupFields } from "@/components/signup-fields";
 import { accountTypeValues } from "@/lib/accounts";
+import { isStaff } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/strings";
 
@@ -23,7 +25,7 @@ function AccountTypeSelect() {
 export default async function BecomeVendorPage() {
   const user = await getCurrentUser();
   if (user?.role === "VENDOR") redirect("/vendor");
-  if (user?.role === "ADMIN") redirect("/admin");
+  if (isStaff(user?.role)) redirect("/admin");
   const a = t.auth;
   return (
     <AuthShell
@@ -49,11 +51,9 @@ export default async function BecomeVendorPage() {
         </ActionForm>
       ) : (
         <ActionForm action={vendorSignUpAction} className="space-y-4">
-          <TextInput name="name" label={a.name} autoComplete="name" maxLength={80} />
           <AccountTypeSelect />
-          <TextInput name="displayName" label={a.businessName} maxLength={60} />
-          <TextInput name="identifier" label={a.identifier} hint={a.identifierHint} autoComplete="username" />
-          <TextInput name="password" type="password" label={a.password} hint={a.passwordHint} autoComplete="new-password" maxLength={72} />
+          <TextInput name="displayName" label={a.businessName} maxLength={60} mark="required" />
+          <SignupFields />
           <SubmitButton variant="dark" className="w-full">{a.createVendor}</SubmitButton>
         </ActionForm>
       )}

@@ -5,7 +5,7 @@ import { AdminShell, Tile } from "@/components/admin-shell";
 import { btnSecondary, cardClass } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.title, robots: { index: false } };
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: t.admin.title, robots: { index: false
 const STATUSES: BookingStatus[] = ["REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED"];
 
 export default async function AdminOverviewPage() {
-  await requireRole("ADMIN", "/admin");
+  await requirePermission("admin.access", "/admin");
   const a = t.admin;
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));

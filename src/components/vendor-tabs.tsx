@@ -12,6 +12,8 @@ export function VendorTabs({ active }: { active: "home" | "listings" | "bookings
         { href: "/vendor/requests", label: v.tabRequests, active: active === "requests" },
         { href: "/vendor/team", label: t.team.title, active: active === "team" },
         { href: "/vendor/analytics", label: v.navAnalytics, active: active === "analytics" },
+        // Personal pages (identity check, password, notifications) are shared with tourists.
+        { href: "/account", label: t.account.title, active: false },
       ]}
     />
   );

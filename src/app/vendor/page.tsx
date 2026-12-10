@@ -7,7 +7,7 @@ import { btnDark, btnSecondary, pageClass } from "@/components/ui";
 import { LevelBadge } from "@/components/listing-card";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice } from "@/lib/format";
-import { requireVendor } from "@/lib/session";
+import { requireUser, requireVendor } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.vendor.dashboard, robots: { index: false } };
@@ -31,6 +31,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 export default async function VendorHomePage() {
+  const user = await requireUser("/vendor");
   const vendor = await requireVendor();
   const v = t.vendor;
   const now = new Date();
@@ -75,7 +76,7 @@ export default async function VendorHomePage() {
         <VendorTabs active="home" />
         {vendor.verificationStatus !== "APPROVED" && (
           <div className="mt-6">
-            <KycNotice kyc={kyc} vendor />
+            <KycNotice user={{ email: user.email, emailVerifiedAt: user.emailVerifiedAt, kyc }} vendor />
           </div>
         )}
 

@@ -1,5 +1,7 @@
 import { after } from "next/server";
+import type { Role } from "@prisma/client";
 import { prisma } from "./db";
+import { can, ROLE_PERMISSIONS, type Permission } from "./permissions";
 import { absoluteUrl } from "./seo";
 import { t, type NotificationParams } from "./strings";
 
@@ -106,7 +108,10 @@ export async function notifyVendorOf(bookingId: string, type: NotificationType, 
   if (booking) await notify(booking.listing.vendor.userId, type, { ...params, listing: booking.listing.title }, "/vendor/bookings");
 }
 
-export async function notifyAdmins(type: NotificationType, params: NotificationParams, link: string) {
-  const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
+// Tells every staff member whose role holds the permission, so moderators hear about
+// the queues they work too.
+export async function notifyAdmins(type: NotificationType, params: NotificationParams, link: string, permission: Permission) {
+  const roles = (Object.keys(ROLE_PERMISSIONS) as Role[]).filter((role) => can(role, permission));
+  const admins = await prisma.user.findMany({ where: { role: { in: roles } }, select: { id: true } });
   await Promise.all(admins.map((admin) => notify(admin.id, type, params, link)));
 }

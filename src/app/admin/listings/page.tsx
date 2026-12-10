@@ -8,7 +8,7 @@ import { Pagination } from "@/components/pagination";
 import { btnSecondary, cardClass } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.nav.listings, robots: { index: false } };
@@ -19,7 +19,7 @@ const STATUS: Record<string, ListingStatus> = { pending: "PENDING", live: "LIVE"
 type Props = { searchParams: Promise<{ status?: string; q?: string; page?: string }> };
 
 export default async function AdminListingsPage({ searchParams }: Props) {
-  await requireRole("ADMIN", "/admin/listings");
+  await requirePermission("listings.review", "/admin/listings");
   const a = t.admin;
   const sp = await searchParams;
   const status = sp.status && sp.status in STATUS ? sp.status : "pending";

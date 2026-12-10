@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 import { PostForm } from "../post-form";
 
 export const metadata: Metadata = { title: t.admin.blog.newPost, robots: { index: false } };
 
 export default async function NewPostPage() {
-  await requireRole("ADMIN", "/admin/blog/new");
+  await requirePermission("blog.manage", "/admin/blog/new");
   return (
     <AdminShell active="blog">
       <Link href="/admin/blog" className="mb-4 inline-block text-sm font-semibold text-accent hover:underline">

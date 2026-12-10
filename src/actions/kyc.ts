@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ageOn, kycDocs, MIN_AGE, normalizeIdNumber, normalizeRegistration } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
+import { isStaff } from "@/lib/permissions";
 import type { FormState } from "@/lib/form";
 import { parseDateInput, todayInPakistan } from "@/lib/format";
 import { refreshVendor } from "@/lib/metrics";
 import { notify, notifyAdmins } from "@/lib/notifications";
-import { requireRole, requireUser } from "@/lib/session";
+import { requirePermission, requireUser } from "@/lib/session";
 import { deletePrivateDocument, storePrivateDocument, UploadError, validateDocument, validateImages } from "@/lib/storage";
 import { t } from "@/lib/strings";
 
@@ -21,7 +22,8 @@ const text = (fd: FormData, name: string, max = 200) => String(fd.get(name) ?? "
 
 export async function submitKyc(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/verification");
-  if (user.role === "ADMIN") return { error: e.admin };
+  if (isStaff(user.role)) return { error: e.admin };
+  if (!user.emailVerifiedAt) return { error: t.auth.verifyNeeded };
   const existing = await prisma.kyc.findUnique({ where: { userId: user.id }, include: { documents: true } });
   const company = user.vendor?.kind === "COMPANY";
   // A verified person who later opens a company account still has to add the business.
@@ -133,7 +135,7 @@ export async function submitKyc(_: FormState, fd: FormData): Promise<FormState> 
   }
   await Promise.all(dropped.map((d) => deletePrivateDocument(d.storageKey)));
 
-  await notifyAdmins("kycSubmitted", { name: user.name }, "/admin/kyc");
+  await notifyAdmins("kycSubmitted", { name: user.name }, "/admin/kyc", "kyc.review");
   revalidatePath("/", "layout");
   redirect("/verification");
 }
@@ -143,7 +145,7 @@ function reasonFrom(fd: FormData) {
 }
 
 export async function approveKyc(kycId: string): Promise<FormState> {
-  await requireRole("ADMIN", "/admin/kyc");
+  await requirePermission("kyc.review", "/admin/kyc");
   const { count } = await prisma.kyc.updateMany({
     where: { id: kycId, status: { in: ["PENDING", "REJECTED"] } },
     data: { status: "APPROVED", note: null, reviewedAt: new Date() },
@@ -163,7 +165,7 @@ export async function approveKyc(kycId: string): Promise<FormState> {
 }
 
 export async function rejectKyc(kycId: string, _: FormState, fd: FormData): Promise<FormState> {
-  await requireRole("ADMIN", "/admin/kyc");
+  await requirePermission("kyc.review", "/admin/kyc");
   const reason = reasonFrom(fd);
   if (!reason) return { fieldErrors: { reason: t.admin.reasonRequired } };
 

@@ -351,7 +351,7 @@ export async function submitForApproval(listingId: string, _: FormState, fd: For
     prisma.listing.update({ where: { id: listingId }, data: { status: "PENDING", rejectionReason: null } }),
   ]);
 
-  await notifyAdmins("approvalNeeded", { listing: listing.title }, "/admin/listings");
+  await notifyAdmins("approvalNeeded", { listing: listing.title }, "/admin/listings", "listings.review");
   revalidatePath("/", "layout");
   redirect("/vendor/listings?tab=pending&submitted=1");
 }

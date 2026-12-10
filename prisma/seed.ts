@@ -289,6 +289,7 @@ async function main() {
   await prisma.user.deleteMany();
   await prisma.location.deleteMany();
   await prisma.category.deleteMany();
+  await prisma.rateLimit.deleteMany();
 
   await mkdir(path.join(STORAGE, "public/seed"), { recursive: true });
   await mkdir(path.join(STORAGE, "private"), { recursive: true });
@@ -297,6 +298,8 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
   await prisma.user.create({ data: { name: "Site Admin", email: "admin@paharsafar.test", passwordHash, role: "ADMIN" } });
+  // A moderator works the review queues but cannot see analytics, users or the blog.
+  await prisma.user.create({ data: { name: "Mona Moderator", email: "moderator@paharsafar.test", passwordHash, role: "MODERATOR" } });
   // Sana has not verified yet and Hira is waiting for review, so both states can be tried.
   const tourists = [];
   for (const name of ["Ayesha", "Bilal", "Sana", "Omar", "Hira", "Danish", "Mariam"]) {
@@ -607,6 +610,8 @@ async function main() {
   // Spreads sample signups over recent months.
   await prisma.$executeRaw`UPDATE \`User\` SET createdAt = NOW(3) - INTERVAL FLOOR(RAND() * 110 * 86400) SECOND`;
   await prisma.$executeRaw`UPDATE \`Vendor\` v JOIN \`User\` u ON u.id = v.userId SET v.createdAt = u.createdAt`;
+  // Sample accounts count as having confirmed their email, so every flow can be tried at once.
+  await prisma.$executeRaw`UPDATE \`User\` SET emailVerifiedAt = createdAt`;
 
   // Guides and drivers who work with companies: two confirmed links, one person who
   // works with two companies, and one request waiting for the company to answer.

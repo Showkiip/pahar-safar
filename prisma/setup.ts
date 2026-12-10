@@ -27,7 +27,7 @@ async function main() {
     return;
   }
   await prisma.user.create({
-    data: { name: process.env.ADMIN_NAME?.trim() || "Site Admin", email, passwordHash: await bcrypt.hash(password, 10), role: "ADMIN" },
+    data: { name: process.env.ADMIN_NAME?.trim() || "Site Admin", email, passwordHash: await bcrypt.hash(password, 12), role: "ADMIN", emailVerifiedAt: new Date() },
   });
   console.log(`Created admin ${email}.`);
 }

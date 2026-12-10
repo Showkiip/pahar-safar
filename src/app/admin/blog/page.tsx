@@ -6,7 +6,7 @@ import { Pagination } from "@/components/pagination";
 import { btnDark, cardClass } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.nav.blog, robots: { index: false } };
@@ -16,7 +16,7 @@ const PAGE_SIZE = 30;
 type Props = { searchParams: Promise<{ status?: string; q?: string; page?: string }> };
 
 export default async function AdminBlogPage({ searchParams }: Props) {
-  await requireRole("ADMIN", "/admin/blog");
+  await requirePermission("blog.manage", "/admin/blog");
   const b = t.admin.blog;
   const sp = await searchParams;
   const status = sp.status === "draft" ? "draft" : "published";

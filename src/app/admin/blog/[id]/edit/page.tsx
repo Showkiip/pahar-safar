@@ -5,7 +5,7 @@ import { deletePost, unpublishPost } from "@/actions/blog";
 import { AdminShell } from "@/components/admin-shell";
 import { ActionButton } from "@/components/form";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 import { PostForm } from "../../post-form";
 
@@ -15,7 +15,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: 
 
 export default async function EditPostPage({ params, searchParams }: Props) {
   const { id } = await params;
-  await requireRole("ADMIN", `/admin/blog/${id}/edit`);
+  await requirePermission("blog.manage", `/admin/blog/${id}/edit`);
   const b = t.admin.blog;
   const post = await prisma.post.findUnique({ where: { id } });
   if (!post) notFound();

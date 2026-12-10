@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountNav } from "@/components/account-nav";
 import { TripRequestSummary } from "@/components/trip-request-summary";
 import { btnPrimary, cardClass, pageClass } from "@/components/ui";
 import { prisma } from "@/lib/db";
@@ -26,11 +27,12 @@ export default async function TripRequestsPage() {
 
   return (
     <div className={`${pageClass} max-w-3xl py-6`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{r.title}</h1>
         <Link href="/requests/new" className={btnPrimary}>{r.post}</Link>
       </div>
-      <p className="mt-2 text-sm text-muted">{r.intro}</p>
+      <AccountNav active="requests" role={user.role} />
+      <p className="mt-4 text-sm text-muted">{r.intro}</p>
       {requests.length === 0 && <p className="py-16 text-center text-muted">{r.empty}</p>}
       <ul className="mt-6 space-y-4">
         {requests.map((request) => (

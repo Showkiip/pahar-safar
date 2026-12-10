@@ -8,7 +8,7 @@ import { Pagination } from "@/components/pagination";
 import { cardClass } from "@/components/ui";
 import { providerLabel } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.nav.vendors, robots: { index: false } };
@@ -24,7 +24,7 @@ const STATUS: Record<string, VerificationStatus> = {
 type Props = { searchParams: Promise<{ status?: string; q?: string; page?: string }> };
 
 export default async function AdminVendorsPage({ searchParams }: Props) {
-  await requireRole("ADMIN", "/admin/vendors");
+  await requirePermission("vendors.manage", "/admin/vendors");
   const a = t.admin;
   const sp = await searchParams;
   const status = sp.status && sp.status in STATUS ? sp.status : "pending";

@@ -32,7 +32,7 @@ export default async function NewTripRequestPage() {
       <h1 className="mt-3 text-2xl font-bold">{r.newTitle}</h1>
       <p className="mt-2 text-sm text-muted">{r.newIntro}</p>
       <div className="mt-4 empty:hidden">
-        <KycNotice kyc={user.kyc} />
+        <KycNotice user={user} />
       </div>
 
       <ActionForm action={createTripRequest} className="mt-6 space-y-4">

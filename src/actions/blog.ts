@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { BLOG_LIMITS as L, POST_TOPICS, readingMinutes, slugify } from "@/lib/blog";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { deletePublicFile, storePublicImage, UploadError, validateImages } from "@/lib/storage";
 import { t } from "@/lib/strings";
 
@@ -23,7 +23,7 @@ function isUniqueError(error: unknown) {
 // A draft only needs a title. Publishing, and updating a published article,
 // requires everything a reader and a search engine will see.
 export async function savePost(id: string | null, _: FormState, fd: FormData): Promise<FormState> {
-  await requireRole("ADMIN", "/admin/blog");
+  await requirePermission("blog.manage", "/admin/blog");
 
   const existing = id ? await prisma.post.findUnique({ where: { id } }) : null;
   if (id && !existing) return { error: t.admin.stale };
@@ -119,7 +119,7 @@ export async function savePost(id: string | null, _: FormState, fd: FormData): P
 }
 
 export async function unpublishPost(id: string): Promise<FormState> {
-  await requireRole("ADMIN", "/admin/blog");
+  await requirePermission("blog.manage", "/admin/blog");
   const { count } = await prisma.post.updateMany({ where: { id, status: "PUBLISHED" }, data: { status: "DRAFT" } });
   if (!count) return { error: t.admin.stale };
   revalidatePath("/", "layout");
@@ -128,7 +128,7 @@ export async function unpublishPost(id: string): Promise<FormState> {
 
 // Only drafts can be deleted, so a live article takes two deliberate steps to remove.
 export async function deletePost(id: string): Promise<FormState> {
-  await requireRole("ADMIN", "/admin/blog");
+  await requirePermission("blog.manage", "/admin/blog");
   const post = await prisma.post.findFirst({ where: { id, status: "DRAFT" }, select: { coverPhoto: true } });
   if (!post) return { error: t.admin.stale };
   const { count } = await prisma.post.deleteMany({ where: { id, status: "DRAFT" } });

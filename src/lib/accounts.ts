@@ -97,6 +97,14 @@ export function canTransact(state: KycState) {
   return state === "PENDING" || state === "APPROVED";
 }
 
+// What someone must do before booking, posting a trip request or (for "email") sending
+// their identity check: confirm their email first, then submit the identity check.
+export function nextStep(user: { emailVerifiedAt: Date | null; kyc: { status: VerificationStatus } | null }): "email" | "kyc" | null {
+  if (!user.emailVerifiedAt) return "email";
+  if (!canTransact(kycState(user.kyc))) return "kyc";
+  return null;
+}
+
 // Only people who did not send a request can answer it.
 export function canRespond(membership: { status: MembershipStatusLike; requestedBy: "COMPANY" | "MEMBER" }, side: "COMPANY" | "MEMBER") {
   return membership.status === "PENDING" && membership.requestedBy !== side;

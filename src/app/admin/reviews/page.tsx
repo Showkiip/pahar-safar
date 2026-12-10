@@ -7,7 +7,7 @@ import { Pagination } from "@/components/pagination";
 import { cardClass } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.nav.reviews, robots: { index: false } };
@@ -17,7 +17,7 @@ const PAGE_SIZE = 30;
 type Props = { searchParams: Promise<{ status?: string; page?: string }> };
 
 export default async function AdminReviewsPage({ searchParams }: Props) {
-  await requireRole("ADMIN", "/admin/reviews");
+  await requirePermission("reviews.moderate", "/admin/reviews");
   const a = t.admin;
   const sp = await searchParams;
   const status = sp.status === "hidden" ? "hidden" : "visible";

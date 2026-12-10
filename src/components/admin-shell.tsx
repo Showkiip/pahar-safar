@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { can, type Permission } from "@/lib/permissions";
+import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/strings";
 import { Tabs } from "./tabs";
 import { btnDark, chipActive, chipClass, chipIdle, inputClass, pageClass } from "./ui";
@@ -19,14 +21,32 @@ const HREFS: Record<AdminSection, string> = {
   users: "/admin/users",
 };
 
-export function AdminShell({ active, children }: { active: AdminSection; children: ReactNode }) {
+// The permission each admin tab needs. Tabs the person cannot open are not shown, and
+// each page checks the same permission itself.
+const NEEDS: Record<AdminSection, Permission> = {
+  overview: "admin.access",
+  analytics: "analytics.view",
+  kyc: "kyc.review",
+  vendors: "vendors.manage",
+  listings: "listings.review",
+  bookings: "bookings.view",
+  requests: "requests.view",
+  reviews: "reviews.moderate",
+  blog: "blog.manage",
+  users: "users.view",
+};
+
+export async function AdminShell({ active, children }: { active: AdminSection; children: ReactNode }) {
   const a = t.admin;
+  const role = (await getCurrentUser())?.role;
   return (
     <div className="-mb-16 min-h-[70vh] bg-gray-100 pb-12">
       <div className={`${pageClass} py-8`}>
         <h1 className="mb-6 text-3xl font-normal text-gray-600">{a.nav[active]}</h1>
         <Tabs
-          tabs={(Object.keys(a.nav) as AdminSection[]).map((key) => ({ href: HREFS[key], label: a.nav[key], active: key === active }))}
+          tabs={(Object.keys(a.nav) as AdminSection[])
+            .filter((key) => can(role, NEEDS[key]))
+            .map((key) => ({ href: HREFS[key], label: a.nav[key], active: key === active }))}
         />
         <div className="mt-6">{children}</div>
       </div>

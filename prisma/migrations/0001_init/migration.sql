@@ -5,13 +5,43 @@ CREATE TABLE `User` (
     `email` VARCHAR(191) NULL,
     `phone` VARCHAR(191) NULL,
     `passwordHash` VARCHAR(191) NOT NULL,
-    `role` ENUM('TOURIST', 'VENDOR', 'ADMIN') NOT NULL DEFAULT 'TOURIST',
+    `role` ENUM('TOURIST', 'VENDOR', 'MODERATOR', 'ADMIN') NOT NULL DEFAULT 'TOURIST',
+    `emailVerifiedAt` DATETIME(3) NULL,
+    `passwordChangedAt` DATETIME(3) NULL,
+    `sessionsRevokedAt` DATETIME(3) NULL,
+    `failedLogins` INTEGER NOT NULL DEFAULT 0,
+    `lockedUntil` DATETIME(3) NULL,
+    `lastLoginAt` DATETIME(3) NULL,
     `notifyExternal` BOOLEAN NOT NULL DEFAULT true,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     UNIQUE INDEX `User_email_key`(`email`),
     UNIQUE INDEX `User_phone_key`(`phone`),
     PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `AuthToken` (
+    `id` VARCHAR(191) NOT NULL,
+    `userId` VARCHAR(191) NOT NULL,
+    `type` ENUM('VERIFY_EMAIL', 'RESET_PASSWORD') NOT NULL,
+    `tokenHash` VARCHAR(191) NOT NULL,
+    `expiresAt` DATETIME(3) NOT NULL,
+    `usedAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `AuthToken_tokenHash_key`(`tokenHash`),
+    INDEX `AuthToken_userId_type_idx`(`userId`, `type`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `RateLimit` (
+    `key` CHAR(64) NOT NULL,
+    `count` INTEGER NOT NULL,
+    `resetAt` DATETIME(3) NOT NULL,
+
+    PRIMARY KEY (`key`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
@@ -323,6 +353,9 @@ CREATE TABLE `Review` (
     INDEX `Review_listingId_createdAt_idx`(`listingId`, `createdAt`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- AddForeignKey
+ALTER TABLE `AuthToken` ADD CONSTRAINT `AuthToken_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `User`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `Kyc` ADD CONSTRAINT `Kyc_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `User`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;

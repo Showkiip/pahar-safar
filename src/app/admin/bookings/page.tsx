@@ -4,7 +4,7 @@ import { AdminShell, FilterChips } from "@/components/admin-shell";
 import { Pagination } from "@/components/pagination";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.nav.bookings, robots: { index: false } };
@@ -16,7 +16,7 @@ const headClass = "px-4 py-3 text-left text-xs font-semibold uppercase tracking-
 type Props = { searchParams: Promise<{ status?: string; page?: string }> };
 
 export default async function AdminBookingsPage({ searchParams }: Props) {
-  await requireRole("ADMIN", "/admin/bookings");
+  await requirePermission("bookings.view", "/admin/bookings");
   const sp = await searchParams;
   const status = STATUSES.find((s) => s === sp.status) ?? "REQUESTED";
   const page = Math.min(Math.max(1, Number(sp.page) || 1), 10_000);

@@ -4,7 +4,7 @@ import { AdminShell, FilterChips } from "@/components/admin-shell";
 import { Pagination } from "@/components/pagination";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 import type { RequestState } from "@/lib/trip-requests";
 
@@ -24,7 +24,7 @@ function whereFor(state: RequestState, now: Date): Prisma.TripRequestWhereInput 
 }
 
 export default async function AdminRequestsPage({ searchParams }: Props) {
-  await requireRole("ADMIN", "/admin/requests");
+  await requirePermission("requests.view", "/admin/requests");
   const sp = await searchParams;
   const state = STATES.find((s) => s === sp.status) ?? "OPEN";
   const page = Math.min(Math.max(1, Number(sp.page) || 1), 10_000);

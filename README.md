@@ -22,7 +22,8 @@ All use the password `password123`.
 
 | Role                                  | Login                       |
 | ------------------------------------- | --------------------------- |
-| Admin                                 | `admin@paharsafar.test`     |
+| Admin (everything)                    | `admin@paharsafar.test`     |
+| Moderator (review queues only)        | `moderator@paharsafar.test` |
 | Company (hotel) with a guide on team  | `ridgeline@paharsafar.test` |
 | Company (tour operator), 1 join request waiting | `baltoro@paharsafar.test` |
 | Individual guide, works with 2 companies | `heritage@paharsafar.test` |
@@ -57,6 +58,50 @@ photos. `db:seed` wipes every table and refuses to run against a non-local datab
 - A listing can be approved only after its vendor is approved.
 - Either the tourist or the vendor can mark a booking completed once its end date has passed.
 - Identity documents, licences and vehicle papers are stored outside the public file area and only admins can open them.
+
+## Sign-up, sign-in and security
+
+- **Sign-up** needs a name, an email and a password; the mobile number is optional.
+  Passwords need 10+ characters with letters and numbers, and common passwords or ones
+  containing the person's name or email are refused. Throwaway email domains are refused.
+- **Email confirmation.** A link is emailed after sign-up. Until it is confirmed, the
+  account cannot book, post trip requests or submit an identity check. Opening the link
+  shows a button, so mail scanners that open links cannot confirm by accident. In
+  development without `SMTP_URL`, the link is shown on the page instead.
+- **Bots.** Public forms carry a hidden field and a signed time stamp: a filled hidden
+  field, a form sent back within 2 seconds, or a forged stamp is refused. No captcha.
+- **Wrong passwords.** 5 in a row lock the account for 15 minutes (an admin can unlock it
+  on the Users page). Unknown emails get the same message as wrong passwords and take the
+  same time to answer, so the form does not reveal who has an account.
+- **Forgot password** always gives the same answer. Reset links work once, for 30 minutes.
+  A reset, a password change or "Sign out of all devices" ends every older session.
+- **Rate limits** (stored in MySQL, so they hold across restarts): sign-in 100 per 15 min
+  per IP, completed sign-ups 20 per hour per IP, reset emails 3 per hour per address.
+  IP limits are high on purpose, because mobile networks put many people behind one IP.
+- **Links and tokens** are random 32-byte values; only their SHA-256 hash is stored.
+- **SQL injection.** All database access goes through Prisma. The few raw queries use
+  Prisma's tagged templates, which send values as bound parameters; none build SQL from text.
+- **HTML injection.** Nothing user-written is rendered as HTML. Formatting is turned into
+  React elements, and links only allow `http(s)` and site paths.
+- **Headers.** A Content Security Policy that only allows the site's own files, no framing,
+  `nosniff`, a strict referrer policy, camera/microphone/location off, and HSTS in production.
+
+### Roles and permissions
+
+What each role may do is one table in `src/lib/permissions.ts`. Every admin page and
+action checks a permission there, close to the data, and answers "not found" otherwise.
+
+| Role | Dashboard | Can |
+| --- | --- | --- |
+| Tourist | `/account` | Book, post trip requests, review completed trips |
+| Vendor | `/vendor` | List services, answer bookings, send offers, manage a team |
+| Moderator | `/admin` | Identity checks, listing approval, reviews, view bookings and trip requests |
+| Admin | `/admin` | Everything, plus vendors, analytics, blog, users and roles |
+
+Admins change roles (tourist, moderator, admin) on **Admin → Users**. Nobody can change
+their own role, the last admin cannot be removed, and vendor accounts keep their role.
+A role change takes effect on the next page load, because the role is read from the
+database on every request.
 
 ## Account types, identity checks and teams
 

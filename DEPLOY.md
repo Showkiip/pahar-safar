@@ -69,9 +69,24 @@ In the same setup screen (or later under **Environment variables**), add:
 | `AUTH_TRUST_HOST` | `true` |
 | `NEXT_PUBLIC_SITE_URL` | Your real address, e.g. `https://paharsafar.com`, no trailing slash |
 | `STORAGE_DIR` | An absolute folder **outside** your domain folder, e.g. `/home/u123456789/pahar-storage` |
+| `SMTP_URL` | **Required.** People confirm their email and reset passwords through emailed links. See below |
+| `EMAIL_FROM` | e.g. `Pahar Safar <no-reply@paharsafar.com>`, the same mailbox as in `SMTP_URL` |
 
-Optional, to send notifications outside the app: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`,
-`WHATSAPP_TEMPLATE`, `SMTP_URL`, `EMAIL_FROM` (see `.env.example`).
+**Email (SMTP).** Your Business plan includes email. In hPanel open **Emails**, create a
+mailbox such as `no-reply@yourdomain.com`, then set:
+
+```
+SMTP_URL=smtps://no-reply%40yourdomain.com:YOUR_MAILBOX_PASSWORD@smtp.hostinger.com:465
+```
+
+Write `@` in the mailbox name as `%40`, and URL-encode any special characters in the
+password the same way as for `DATABASE_URL`. Without SMTP, new users cannot confirm their
+email, so they cannot book, and nobody can reset a forgotten password. The server log
+says `SMTP_URL and EMAIL_FROM are not set` when this is missing. After going live,
+sign up once with your own address to check the email arrives (look in spam too).
+
+Optional, to send notifications by WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`,
+`WHATSAPP_TEMPLATE` (see `.env.example`).
 
 Your username (the `u123456789` part) is shown in hPanel under the website's details
 or in **File Manager**. `NEXT_PUBLIC_SITE_URL` is built into the pages, so after

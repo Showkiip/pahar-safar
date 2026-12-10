@@ -16,6 +16,7 @@ import { configFor, displayField, isActiveCategory, peopleLimit, type FieldValue
 import { prisma } from "@/lib/db";
 import { durationLabel, formatDate, todayInPakistan } from "@/lib/format";
 import { asExtras, asFaqs, asRequirements } from "@/lib/listing-content";
+import { can } from "@/lib/permissions";
 import { recordClick } from "@/lib/stats";
 import { absoluteUrl } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/session";
@@ -60,8 +61,9 @@ export default async function ListingPage({ params }: Props) {
   const user = await getCurrentUser();
   const isOwner = Boolean(user?.vendor && user.vendor.id === listing.vendorId);
   const isLive = listing.status === "LIVE";
-  if (!isLive && !isOwner && user?.role !== "ADMIN") notFound();
-  if (isLive && !isOwner && user?.role !== "ADMIN") await recordClick(listing.id);
+  const staff = can(user?.role, "listings.review");
+  if (!isLive && !isOwner && !staff) notFound();
+  if (isLive && !isOwner && !staff) await recordClick(listing.id);
 
   const config = configFor(listing.category.key);
   const attributes = listing.attributes as FieldValues;
@@ -180,7 +182,7 @@ export default async function ListingPage({ params }: Props) {
 
         <aside className="mt-6 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:mt-0">
           <div className="space-y-3 lg:sticky lg:top-4">
-            {mode === "book" && <KycNotice kyc={user?.kyc ?? null} />}
+            {mode === "book" && <KycNotice user={user} />}
             <BookingPanel
               packages={packages}
               categoryKey={listing.category.key as "STAY" | "TRANSPORT" | "GUIDE"}

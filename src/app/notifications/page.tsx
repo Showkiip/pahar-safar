@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { savePreferences } from "@/actions/notifications";
 import { ActionForm, SubmitButton } from "@/components/form";
+import { AccountNav } from "@/components/account-nav";
 import { pageClass } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { notificationText } from "@/lib/notifications";
@@ -27,7 +28,8 @@ export default async function NotificationsPage() {
 
   return (
     <div className={`${pageClass} max-w-3xl py-6`}>
-      <h1 className="text-2xl font-bold">{n.title}</h1>
+      <h1 className="mb-4 text-2xl font-bold">{n.title}</h1>
+      <AccountNav active="notifications" role={user.role} />
 
       {rows.length === 0 && <p className="py-16 text-center text-muted">{n.empty}</p>}
       <ul className="mt-5 divide-y divide-line rounded-lg border border-line empty:hidden">

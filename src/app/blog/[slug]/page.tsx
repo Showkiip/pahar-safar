@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
 import { ArticleBody, TableOfContents } from "@/components/article-body";
 import { JsonLd } from "@/components/json-ld";
 import { ListingGrid } from "@/components/listing-card";
@@ -10,11 +9,12 @@ import { PostGrid } from "@/components/post-card";
 import { pageClass } from "@/components/ui";
 import { parseArticle, TOPIC_SLUGS, wordCount } from "@/lib/blog";
 import { getPostBySlug, getRelatedPosts } from "@/lib/blog-queries";
-import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { searchListings } from "@/lib/queries";
 import { absoluteUrl, DEFAULT_REGION_PATH, SITE_URL } from "@/lib/seo";
 import { recordImpressions } from "@/lib/stats";
+import { can } from "@/lib/permissions";
+import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -48,11 +48,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+// Drafts are visible to the people who can edit the blog.
 async function viewerIsAdmin() {
-  const session = await auth();
-  if (!session?.user?.id) return false;
-  const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
-  return user?.role === "ADMIN";
+  return can((await getCurrentUser())?.role, "blog.manage");
 }
 
 export default async function BlogPostPage({ params }: Props) {

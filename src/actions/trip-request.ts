@@ -47,6 +47,7 @@ function readNote(fd: FormData, max: number, errors: Record<string, string>) {
 
 export async function createTripRequest(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/requests/new");
+  if (!user.emailVerifiedAt) return { error: t.auth.verifyNeeded };
   if (!canTransact(kycState(user.kyc))) return { error: t.kyc.needed };
   const fieldErrors: Record<string, string> = {};
 
