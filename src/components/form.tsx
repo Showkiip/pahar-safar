@@ -68,12 +68,12 @@ export function ActionForm({
     <FormContext value={{ state, pending }}>
       <form id={id} onSubmit={onSubmit} onChange={onEdit} className={className} noValidate>
         {state.error && (
-          <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-danger">
+          <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
             {state.error}
           </p>
         )}
         {state.notice && (
-          <p role="status" className="mb-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
+          <p role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
             {state.notice}
           </p>
         )}
@@ -157,12 +157,12 @@ export function Field({
   }
   return (
     <div>
-      <label htmlFor={name} className="mb-1 block text-sm font-medium">
+      <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-slate-800">
         {label}
         <Mark mark={mark} />
       </label>
       {children}
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-slate-500">{hint}</p>}
       <FieldError name={name} />
     </div>
   );
@@ -288,8 +288,8 @@ export function CheckGroup({
     <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {options.map((o) => (
-          <label key={o.value} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name={name} value={o.value} defaultChecked={selected.includes(o.value)} />
+          <label key={o.value} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+            <input type="checkbox" className="h-4 w-4" name={name} value={o.value} defaultChecked={selected.includes(o.value)} />
             {o.label}
           </label>
         ))}
@@ -301,7 +301,7 @@ export function CheckGroup({
   if (isRow) return <RowFrame label={label} hint={hint} mark={mark}>{boxes}</RowFrame>;
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium">
+      <legend className="mb-1.5 text-sm font-medium text-slate-800">
         {label}
         <Mark mark={mark} />
       </legend>
