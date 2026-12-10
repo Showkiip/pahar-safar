@@ -29,7 +29,7 @@ export function TimeChart({
   const labelEvery = Math.max(1, Math.ceil(points.length / 5));
 
   return (
-    <section className="rounded-xl border border-line bg-white p-5">
+    <section className="rounded-xl border border-line bg-white p-5 shadow-sm">
       <h2 className="text-sm font-medium text-muted">{title}</h2>
       <p className="mt-1 text-2xl font-semibold">{total}</p>
       {hint && <p className="text-xs text-muted">{hint}</p>}

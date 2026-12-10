@@ -8,7 +8,7 @@ import { TimeChart } from "./time-chart";
 import { chipActive, chipClass, chipIdle } from "./ui";
 
 const a = t.analytics;
-const panelClass = "rounded-xl border border-line bg-white p-5";
+const panelClass = "rounded-xl border border-line bg-white p-5 shadow-sm";
 const headClass = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500";
 
 export function RangeChips({ base, current }: { base: string; current: Range }) {

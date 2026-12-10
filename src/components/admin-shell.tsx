@@ -1,55 +1,51 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { can, type Permission } from "@/lib/permissions";
-import { getCurrentUser } from "@/lib/session";
+import type { Permission } from "@/lib/permissions";
 import { t } from "@/lib/strings";
-import { Tabs } from "./tabs";
-import { btnDark, chipActive, chipClass, chipIdle, inputClass, pageClass } from "./ui";
+import type { AdminNavGroup } from "./admin-frame";
+import { btnDark, chipActive, chipClass, chipIdle, inputClass } from "./ui";
 
 export type AdminSection = keyof typeof t.admin.nav;
 
-const HREFS: Record<AdminSection, string> = {
-  overview: "/admin",
-  analytics: "/admin/analytics",
-  kyc: "/admin/kyc",
-  vendors: "/admin/vendors",
-  listings: "/admin/listings",
-  bookings: "/admin/bookings",
-  requests: "/admin/requests",
-  reviews: "/admin/reviews",
-  blog: "/admin/blog",
-  users: "/admin/users",
-};
+// Every admin section, in sidebar order, with the permission it needs. Sections the
+// person cannot open are not shown, and each page checks the same permission itself.
+export const ADMIN_SECTIONS: { key: AdminSection; href: string; needs: Permission; group: AdminNavGroup }[] = [
+  { key: "overview", href: "/admin", needs: "admin.access", group: "general" },
+  { key: "analytics", href: "/admin/analytics", needs: "analytics.view", group: "general" },
+  { key: "kyc", href: "/admin/kyc", needs: "kyc.review", group: "review" },
+  { key: "listings", href: "/admin/listings", needs: "listings.review", group: "review" },
+  { key: "reviews", href: "/admin/reviews", needs: "reviews.moderate", group: "review" },
+  { key: "vendors", href: "/admin/vendors", needs: "vendors.manage", group: "marketplace" },
+  { key: "bookings", href: "/admin/bookings", needs: "bookings.view", group: "marketplace" },
+  { key: "requests", href: "/admin/requests", needs: "requests.view", group: "marketplace" },
+  { key: "blog", href: "/admin/blog", needs: "blog.manage", group: "manage" },
+  { key: "users", href: "/admin/users", needs: "users.view", group: "manage" },
+];
 
-// The permission each admin tab needs. Tabs the person cannot open are not shown, and
-// each page checks the same permission itself.
-const NEEDS: Record<AdminSection, Permission> = {
-  overview: "admin.access",
-  analytics: "analytics.view",
-  kyc: "kyc.review",
-  vendors: "vendors.manage",
-  listings: "listings.review",
-  bookings: "bookings.view",
-  requests: "requests.view",
-  reviews: "reviews.moderate",
-  blog: "blog.manage",
-  users: "users.view",
-};
-
-export async function AdminShell({ active, children }: { active: AdminSection; children: ReactNode }) {
-  const a = t.admin;
-  const role = (await getCurrentUser())?.role;
+// The heading of an admin page. The sidebar and top bar come from app/admin/layout.tsx.
+export function AdminShell({
+  active,
+  title,
+  description,
+  actions,
+  children,
+}: {
+  active: AdminSection;
+  title?: string;
+  description?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className="-mb-16 min-h-[70vh] bg-gray-100 pb-12">
-      <div className={`${pageClass} py-8`}>
-        <h1 className="mb-6 text-3xl font-normal text-gray-600">{a.nav[active]}</h1>
-        <Tabs
-          tabs={(Object.keys(a.nav) as AdminSection[])
-            .filter((key) => can(role, NEEDS[key]))
-            .map((key) => ({ href: HREFS[key], label: a.nav[key], active: key === active }))}
-        />
-        <div className="mt-6">{children}</div>
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title ?? t.admin.nav[active]}</h1>
+          {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
+      {children}
     </div>
   );
 }
@@ -93,7 +89,7 @@ export function AdminSearch({ base, status, q }: { base: string; status?: string
 
 export function Tile({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg border border-line bg-white p-5">
+    <div className="rounded-xl border border-line bg-white p-5 shadow-sm">
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-1 text-2xl font-semibold">{value}</p>
     </div>

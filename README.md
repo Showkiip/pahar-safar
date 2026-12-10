@@ -47,6 +47,8 @@ photos. `db:seed` wipes every table and refuses to run against a non-local datab
 | Data model                      | `prisma/schema.prisma`    |
 | Server-side business rules      | `src/actions/`            |
 | Accent colour                   | `src/app/globals.css`     |
+| Public pages (header + footer)  | `src/app/(site)/`         |
+| Admin console (sidebar layout)  | `src/app/admin/`, sections in `src/components/admin-shell.tsx` |
 
 ## Behaviour worth knowing
 
