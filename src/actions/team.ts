@@ -1,9 +1,9 @@
 "use server";
 
-import type { MembershipSide, Prisma } from "@prisma/client";
+import type { MembershipSide } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { canRespond, isMemberRole, MAX_COMPANIES, MAX_MEMBERS } from "@/lib/accounts";
-import { prisma } from "@/lib/db";
+import { prisma, type Tx } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { normalizeIdentifier } from "@/lib/format";
 import { notify } from "@/lib/notifications";
@@ -20,8 +20,8 @@ function done(): FormState {
 
 // Locks the pair's row (or the company, when there is no row yet) so two requests
 // for the same pair cannot both pass the checks.
-async function lockCompany(tx: Prisma.TransactionClient, companyId: string) {
-  await tx.$queryRaw`SELECT id FROM "Vendor" WHERE id = ${companyId} FOR UPDATE`;
+async function lockCompany(tx: Tx, companyId: string) {
+  await tx.$queryRaw`SELECT id FROM \`Vendor\` WHERE id = ${companyId} FOR UPDATE`;
 }
 
 type Ask = { companyId: string; memberId: string; role: string; side: MembershipSide };

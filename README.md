@@ -5,12 +5,12 @@ To put it online, see [DEPLOY.md](DEPLOY.md).
 
 ## Run it
 
-Needs Node 22+ and Docker.
+Needs Node 22+ and Docker. The database is MySQL 8, the same as on Hostinger.
 
 ```bash
 npm install
 cp .env.example .env        # then set AUTH_SECRET: openssl rand -base64 32
-npm run db:up               # Postgres on 127.0.0.1:5433
+npm run db:up               # MySQL on 127.0.0.1:3308
 npm run db:push
 npm run db:seed
 npm run dev                 # http://localhost:3000
@@ -133,6 +133,9 @@ sitemap and share images are all built from it.
 anything.
 
 ## Database changes
+
+Tags, photos and languages are stored as JSON lists, because MySQL has no list columns.
+`src/lib/db.ts` turns them back into plain lists on every read.
 
 Locally, `npm run db:push` keeps the database in step with `prisma/schema.prisma`.
 Production uses migrations in `prisma/migrations` (`npm run db:migrate`), so add one with

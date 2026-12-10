@@ -30,8 +30,8 @@ export default async function AdminListingsPage({ searchParams }: Props) {
     status: STATUS[status],
     ...(q && {
       OR: [
-        { title: { contains: q, mode: "insensitive" } },
-        { vendor: { displayName: { contains: q, mode: "insensitive" } } },
+        { title: { contains: q } },
+        { vendor: { displayName: { contains: q } } },
       ],
     }),
   };

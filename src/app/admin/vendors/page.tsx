@@ -35,8 +35,8 @@ export default async function AdminVendorsPage({ searchParams }: Props) {
     verificationStatus: STATUS[status],
     ...(q && {
       OR: [
-        { displayName: { contains: q, mode: "insensitive" } },
-        { user: { email: { contains: q, mode: "insensitive" } } },
+        { displayName: { contains: q } },
+        { user: { email: { contains: q } } },
         { phone: { contains: q } },
       ],
     }),

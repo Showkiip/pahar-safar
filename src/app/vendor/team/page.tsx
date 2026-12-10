@@ -39,7 +39,7 @@ export default async function TeamPage({ searchParams }: Props) {
   const results =
     !isCompany && q.length >= 2
       ? await prisma.vendor.findMany({
-          where: { kind: "COMPANY", verificationStatus: "APPROVED", displayName: { contains: q, mode: "insensitive" } },
+          where: { kind: "COMPANY", verificationStatus: "APPROVED", displayName: { contains: q } },
           orderBy: { displayName: "asc" },
           take: 10,
           select: { id: true, displayName: true, kind: true, providerType: true },

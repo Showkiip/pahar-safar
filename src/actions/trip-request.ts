@@ -1,11 +1,10 @@
 "use server";
 
-import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory } from "@/lib/categories";
-import { prisma } from "@/lib/db";
+import { prisma, type Tx } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { formatPrice, normalizePhone, parseDateInput, todayInPakistan } from "@/lib/format";
 import { refreshVendor } from "@/lib/metrics";
@@ -35,8 +34,8 @@ const priceRange = () => e.price(formatPrice(MIN_PRICE), formatPrice(MAX_PRICE))
 
 // Every change to a request or its offers locks the request row first, so two vendors
 // cannot both take the last offer slot, and an offer cannot change while it is accepted.
-async function lockRequest(tx: Prisma.TransactionClient, id: string) {
-  await tx.$queryRaw`SELECT id FROM "TripRequest" WHERE id = ${id} FOR UPDATE`;
+async function lockRequest(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT id FROM \`TripRequest\` WHERE id = ${id} FOR UPDATE`;
 }
 
 function readNote(fd: FormData, max: number, errors: Record<string, string>) {

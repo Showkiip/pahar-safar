@@ -23,7 +23,7 @@ export default async function AdminBlogPage({ searchParams }: Props) {
   const q = (sp.q ?? "").trim().slice(0, 80);
   const page = Math.min(Math.max(1, Number(sp.page) || 1), 10_000);
 
-  const search: Prisma.PostWhereInput = q ? { title: { contains: q, mode: "insensitive" } } : {};
+  const search: Prisma.PostWhereInput = q ? { title: { contains: q } } : {};
   const where: Prisma.PostWhereInput = { ...search, status: status === "draft" ? "DRAFT" : "PUBLISHED" };
   const [posts, total, published, drafts] = await Promise.all([
     prisma.post.findMany({ where, orderBy: { updatedAt: "desc" }, take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE }),

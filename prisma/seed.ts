@@ -605,8 +605,8 @@ async function main() {
   });
 
   // Spreads sample signups over recent months.
-  await prisma.$executeRaw`UPDATE "User" SET "createdAt" = now() - (random() * interval '110 days')`;
-  await prisma.$executeRaw`UPDATE "Vendor" v SET "createdAt" = u."createdAt" FROM "User" u WHERE u.id = v."userId"`;
+  await prisma.$executeRaw`UPDATE \`User\` SET createdAt = NOW(3) - INTERVAL FLOOR(RAND() * 110 * 86400) SECOND`;
+  await prisma.$executeRaw`UPDATE \`Vendor\` v JOIN \`User\` u ON u.id = v.userId SET v.createdAt = u.createdAt`;
 
   // Guides and drivers who work with companies: two confirmed links, one person who
   // works with two companies, and one request waiting for the company to answer.

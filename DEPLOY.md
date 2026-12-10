@@ -1,34 +1,45 @@
 # Deploying to Hostinger
 
-This puts the site on a Hostinger **Business** (or Cloud) plan. Business plans run
-Node.js apps but [do not offer PostgreSQL](https://www.hostinger.com/support/?p=13753),
-so the database runs on [Neon](https://neon.tech) (free to start), and Hostinger runs the app.
+This puts the site on a Hostinger **Business** (or Cloud) plan. Hostinger runs the app
+and the MySQL database, so everything is on one plan.
 
 Do the steps in order. Steps 1 and 2 run once.
 
-## 1. Create the database on Neon
+## 1. Create the MySQL database
 
-1. Sign up at neon.tech and create a project. Pick the region closest to Pakistan
-   (for example Singapore or Mumbai).
-2. On the project dashboard, open **Connect** and copy the connection string with
-   **Connection pooling turned off**. It looks like
-   `postgresql://user:password@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require`.
-   This is your `DATABASE_URL`. Keep it secret.
+In hPanel, open your website's **Databases** section:
+
+1. Create a new MySQL database and user. Hostinger adds a prefix, so the names look like
+   `u123456789_pahar` and `u123456789_admin`. Use a strong password and note it down.
+2. Note the database **host** that hPanel shows for it.
+3. Open **Remote MySQL** and allow your computer's IP address, so you can create the
+   tables from your computer in step 2. You can remove it again afterwards.
+
+Your `DATABASE_URL` is then:
+
+```
+mysql://USER:PASSWORD@HOST:3306/DATABASE?connection_limit=5
+```
+
+If the password contains characters such as `@`, `#`, `/` or `:`, write them
+URL-encoded (`@` becomes `%40`, `#` becomes `%23`), or choose a password without them.
+`connection_limit=5` keeps the app within shared-hosting connection limits.
 
 ## 2. Create the tables and the admin account (from your computer)
 
 Hostinger cannot run npm commands over SSH, so run these on your own computer, in this
-folder, against the Neon database:
+folder, against the Hostinger database:
 
 ```bash
-export DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require"
+export DATABASE_URL="mysql://u123456789_admin:PASSWORD@HOST:3306/u123456789_pahar"
 npm run db:migrate          # creates the tables
 ADMIN_EMAIL="you@yourdomain.com" ADMIN_PASSWORD="a long password, 12+ characters" npm run db:setup
 ```
 
 `db:setup` adds the services (stays, jeeps, guides) and places (Hunza, Skardu, Fairy
 Meadows, Astore), and creates the admin. It adds no sample data and is safe to run
-again. Never run `db:seed` against Neon: it is for local testing only and refuses to.
+again. Never run `db:seed` against the live database: it is for local testing only and
+refuses to.
 
 ## 3. Create the web app on Hostinger
 
@@ -53,7 +64,7 @@ In the same setup screen (or later under **Environment variables**), add:
 
 | Key | Value |
 | --- | --- |
-| `DATABASE_URL` | The Neon connection string from step 1 |
+| `DATABASE_URL` | The connection string from step 1. If the app cannot connect with the host from hPanel, try `localhost`, since the app and database are on the same server |
 | `AUTH_SECRET` | Run `openssl rand -base64 32` and paste the result |
 | `AUTH_TRUST_HOST` | `true` |
 | `NEXT_PUBLIC_SITE_URL` | Your real address, e.g. `https://paharsafar.com`, no trailing slash |
@@ -94,7 +105,8 @@ If it is gone, uploads need cloud storage (for example Cloudflare R2). Only
 - Code changes: push to `main` and Hostinger redeploys.
 - Database changes (a change to `prisma/schema.prisma`): create a migration locally
   with `npx prisma migrate dev --name what-changed`, then run
-  `DATABASE_URL="<neon>" npm run db:migrate` **before** pushing.
+  `DATABASE_URL="<live database>" npm run db:migrate` **before** pushing (your IP must be
+  allowed under **Remote MySQL**).
 
 ## Limits worth knowing on shared hosting
 

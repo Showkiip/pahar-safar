@@ -33,10 +33,10 @@ export default async function AdminKycPage({ searchParams }: Props) {
     status: STATUS[status],
     ...(q && {
       OR: [
-        { legalName: { contains: q, mode: "insensitive" } },
+        { legalName: { contains: q } },
         { idNumber: { contains: q.replace(/[\s-]/g, "").toUpperCase() } },
-        { user: { email: { contains: q, mode: "insensitive" } } },
-        { user: { vendor: { displayName: { contains: q, mode: "insensitive" } } } },
+        { user: { email: { contains: q } } },
+        { user: { vendor: { displayName: { contains: q } } } },
       ],
     }),
   };
