@@ -50,6 +50,13 @@ export async function validateDocument(file: File) {
   return inspect(file, true);
 }
 
+export async function validatePdfs(files: File[]) {
+  const items = await Promise.all(files.map((f) => inspect(f, true)));
+  if (items.some((item) => item.kind.ext !== "pdf")) throw new UploadError(t.upload.pdfOnly);
+  return items;
+}
+
+// Stores an inspected image or PDF in the public area and returns its address.
 export async function storePublicImage(item: { buffer: Buffer; kind: Sniffed }, folder: string) {
   const dir = path.join(PUBLIC_ROOT, folder);
   await mkdir(dir, { recursive: true });
@@ -90,6 +97,7 @@ const PUBLIC_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".pdf": "application/pdf",
   // Only the seed script writes SVGs; uploads are limited to raster formats above.
   ".svg": "image/svg+xml",
 };

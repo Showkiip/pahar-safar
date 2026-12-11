@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/admin-icons";
 import { Badge, bookingRef, DefList, Panel, Person, TONE } from "@/components/admin-ui";
 import { PageBody, PageHeader } from "@/components/dashboard-ui";
+import { MessageButton } from "@/components/message-button";
 import { btnSecondary } from "@/components/ui";
 import { BookingActions } from "@/components/vendor-booking-actions";
 import { prisma } from "@/lib/db";
@@ -45,7 +46,7 @@ export default async function VendorBookingPage({ params }: Props) {
         title={v.bookingTitle(`#${bookingRef(booking.id)}`)}
         badge={<Badge tone={TONE.booking[booking.status]}>{b.status[booking.status]}</Badge>}
         description={`${v.requestedOn} ${formatDate(booking.createdAt)}`}
-        actions={<BookingActions id={booking.id} status={booking.status} ended={ended} variant="button" />}
+        actions={<><MessageButton kind="BOOKING" refId={booking.id} small={false} /><BookingActions id={booking.id} status={booking.status} ended={ended} variant="button" standing={vendor.cancelStanding} /></>}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

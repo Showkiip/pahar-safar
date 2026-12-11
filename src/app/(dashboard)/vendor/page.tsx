@@ -7,6 +7,8 @@ import { EmptyState, PageBody, PageHeader, StatCard } from "@/components/dashboa
 import { providerLabel } from "@/lib/accounts";
 import { btnPrimary, btnSecondary, btnSmall } from "@/components/ui";
 import { LevelBadge } from "@/components/listing-card";
+import { LimitsPanel, StandingPanel } from "@/components/vendor-limits";
+import { listingsInUse } from "@/lib/vendor-status";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice } from "@/lib/format";
 import { requireUser, requireVendor } from "@/lib/session";
@@ -29,7 +31,7 @@ export default async function VendorHomePage() {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const scope = { listing: { vendorId: vendor.id } };
 
-  const [requests, active, activeSum, earned, liveCount, kyc, reviews] = await Promise.all([
+  const [requests, active, activeSum, earned, liveCount, kyc, reviews, inUse] = await Promise.all([
     prisma.booking.findMany({
       where: { ...scope, status: "REQUESTED" },
       orderBy: { createdAt: "desc" },
@@ -47,6 +49,7 @@ export default async function VendorHomePage() {
     prisma.listing.count({ where: { vendorId: vendor.id, status: "LIVE" } }),
     prisma.kyc.findUnique({ where: { userId: vendor.userId }, select: { status: true, note: true } }),
     prisma.review.aggregate({ where: { ...scope, hidden: false }, _avg: { rating: true }, _count: true }),
+    listingsInUse(vendor.id),
   ]);
 
   const items = [
@@ -80,6 +83,12 @@ export default async function VendorHomePage() {
       {vendor.verificationStatus !== "APPROVED" && (
         <div className="mb-6">
           <KycNotice user={{ email: user.email, emailVerifiedAt: user.emailVerifiedAt, kyc }} vendor />
+        </div>
+      )}
+
+      {vendor.cancelStanding !== "GOOD" && (
+        <div className="mb-6">
+          <StandingPanel standing={vendor.cancelStanding} recent={vendor.recentCancellations} />
         </div>
       )}
 
@@ -137,6 +146,8 @@ export default async function VendorHomePage() {
         </div>
 
         <div className="min-w-0 space-y-6">
+          <LimitsPanel level={vendor.level} used={inUse} />
+          {vendor.cancelStanding === "GOOD" && <StandingPanel standing="GOOD" recent={0} />}
           <Panel title={v.strengthTitle} actions={<span className="text-sm font-semibold">{score} / {items.length}</span>}>
             <p className="text-sm text-slate-500">{v.strengthIntro}</p>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">

@@ -9,6 +9,8 @@ import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
 import { requireVendor } from "@/lib/session";
 import { t } from "@/lib/strings";
+import { LEVEL_LIMITS } from "@/lib/vendor-rules";
+import { listingsInUse } from "@/lib/vendor-status";
 
 export const metadata: Metadata = { title: t.vendor.navListings, robots: { index: false } };
 
@@ -40,7 +42,14 @@ export default async function VendorListingsPage({ searchParams }: Props) {
     <PageBody>
       <PageHeader
         title={v.navListings}
-        description={v.listingsIntro}
+        description={
+          <>
+            {v.listingsIntro}{" "}
+            <Link href="/vendor" className="font-medium text-accent hover:underline">
+              {t.limits.usage(await listingsInUse(vendor.id), LEVEL_LIMITS[vendor.level].listings)}
+            </Link>
+          </>
+        }
         actions={
           <Link href="/vendor/listings/new" className={btnPrimary}>
             <Icon name="plus" className="h-4 w-4" />

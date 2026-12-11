@@ -6,6 +6,7 @@ import { ActionDialog } from "@/components/admin-actions";
 import { Icon } from "@/components/admin-icons";
 import { Badge, bookingRef, panelClass, TableToolbar, TONE } from "@/components/admin-ui";
 import { EmptyState, PageBody, PageHeader } from "@/components/dashboard-ui";
+import { MessageButton } from "@/components/message-button";
 import { ActionForm, SelectInput, SubmitButton, TextArea } from "@/components/form";
 import { Photo } from "@/components/photo";
 import { btnPrimary, btnSecondary, btnSmall } from "@/components/ui";
@@ -119,8 +120,9 @@ export default async function BookingsPage({ searchParams }: Props) {
                 </div>
               </div>
 
-              {(open || (booking.status === "CONFIRMED" && booking.listing.vendor.phone)) && (
+              {(
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">
+                  <MessageButton kind="BOOKING" refId={booking.id} className={booking.status === "CONFIRMED" && booking.listing.vendor.phone ? "" : "mr-auto"} />
                   {booking.status === "CONFIRMED" && booking.listing.vendor.phone && (
                     <a href={`tel:${booking.listing.vendor.phone}`} className={`${btnSecondary} ${btnSmall} mr-auto`}>
                       <Icon name="phone" className="h-4 w-4" />

@@ -3,7 +3,15 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV === "development";
 const isProd = process.env.NODE_ENV === "production";
 
-// Everything the site loads comes from its own domain, so the policy allows only that.
+// Live chat connects to Pusher, or to a self-hosted Pusher-compatible server when
+// PUSHER_HOST is set (read when the site is built).
+const realtimeHosts = process.env.PUSHER_HOST
+  ? [process.env.PUSHER_TLS === "false" ? "ws" : "wss", process.env.PUSHER_TLS === "false" ? "http" : "https"]
+      .map((scheme) => `${scheme}://${process.env.PUSHER_HOST}${process.env.PUSHER_PORT ? `:${process.env.PUSHER_PORT}` : ""}`)
+      .join(" ")
+  : "wss://*.pusher.com https://*.pusher.com";
+
+// Everything else the site loads comes from its own domain, so the policy allows only that.
 // Inline scripts stay allowed because Next.js streams its page data inline.
 const csp = [
   "default-src 'self'",
@@ -11,7 +19,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${realtimeHosts}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -39,7 +47,14 @@ const nextConfig: NextConfig = {
   // Photos are posted through server actions: up to 8 photos at 5 MB each.
   experimental: { serverActions: { bodySizeLimit: "45mb" } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Uploaded PDFs open in the browser's viewer with no access to the site. Later rules
+    // override the same header from earlier ones.
+    const sandbox = [{ key: "Content-Security-Policy", value: "sandbox" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/uploads/listing-files/:path*", headers: sandbox },
+      { source: "/api/chat/files/:path*", headers: sandbox },
+    ];
   },
 };
 

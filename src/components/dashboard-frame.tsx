@@ -6,6 +6,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { t } from "@/lib/strings";
 import { Toaster } from "./admin-actions";
 import { Icon } from "./admin-icons";
+import type { RealtimeConfig } from "@/lib/realtime";
+import { RealtimeListener } from "./realtime-listener";
 
 export type DashboardGroup = keyof typeof t.dashboard.groups;
 export type DashboardNavItem = {
@@ -38,6 +40,7 @@ export function DashboardFrame({
   cta,
   topbar,
   footer,
+  realtime,
   children,
 }: {
   items: DashboardNavItem[];
@@ -45,6 +48,7 @@ export function DashboardFrame({
   cta?: { href: string; label: string };
   topbar: ReactNode;
   footer: ReactNode;
+  realtime?: { config: RealtimeConfig | null; userId: string };
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -170,6 +174,7 @@ export function DashboardFrame({
         </header>
         <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
         <Toaster />
+        {realtime && <RealtimeListener config={realtime.config} userId={realtime.userId} />}
       </div>
     </div>
   );

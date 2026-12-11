@@ -8,6 +8,7 @@ import { PageBody, PageHeader } from "@/components/dashboard-ui";
 import { MEMBER_ROLES, providerLabel } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
 import { requireVendor } from "@/lib/session";
+import { MessageButton } from "@/components/message-button";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.team.title, robots: { index: false } };
@@ -82,7 +83,15 @@ export default async function TeamPage({ searchParams }: Props) {
         <h2 className="text-base font-semibold text-ink">{isCompany ? tm.members : tm.companies}</h2>
         {active.length === 0 && <p className="mt-2 text-sm text-muted">{isCompany ? tm.noMembers : tm.noCompanies}</p>}
         <ul className="mt-2 divide-y divide-line">
-          {active.map((link) => row(link, <ActionButton action={endMembership.bind(null, link.id)}>{isCompany ? tm.remove : tm.leave}</ActionButton>))}
+          {active.map((link) =>
+            row(
+              link,
+              <>
+                <MessageButton kind="TEAM" refId={link.id} />
+                <ActionButton action={endMembership.bind(null, link.id)}>{isCompany ? tm.remove : tm.leave}</ActionButton>
+              </>,
+            ),
+          )}
         </ul>
       </section>
 

@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { qualifiesTopRated, rankScore } from "./ranking";
+import { CANCEL_WINDOW_DAYS, STANDING_RANK_FACTOR, cancelStanding, standingAllowsTopRated } from "./vendor-rules";
 
 // Rating, response time, cancellation rate, level and rank are stored
 // denormalized so search can sort on an index. Call after anything that moves them.
@@ -17,8 +18,11 @@ export async function refreshListingRating(listingId: string) {
   await refreshVendor(listing.vendorId);
 }
 
+// Returns the cancellation standing before and after, so the caller can warn the vendor
+// when it gets worse.
 export async function refreshVendor(vendorId: string) {
-  const [responded, confirmed, vendorCancelled, reviews, vendor] = await Promise.all([
+  const since = new Date(Date.now() - CANCEL_WINDOW_DAYS * 86_400_000);
+  const [responded, confirmed, vendorCancelled, reviews, vendor, recentConfirmed, recentCancelled] = await Promise.all([
     prisma.booking.findMany({
       where: { listing: { vendorId }, respondedAt: { not: null } },
       select: { createdAt: true, respondedAt: true },
@@ -28,7 +32,17 @@ export async function refreshVendor(vendorId: string) {
       where: { listing: { vendorId }, confirmedAt: { not: null }, status: "CANCELLED", cancelledBy: "VENDOR" },
     }),
     prisma.review.aggregate({ where: { listing: { vendorId }, hidden: false }, _avg: { rating: true }, _count: true }),
-    prisma.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { verificationStatus: true } }),
+    prisma.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { verificationStatus: true, cancelStanding: true } }),
+    prisma.booking.count({ where: { listing: { vendorId }, confirmedAt: { gte: since } } }),
+    prisma.booking.count({
+      where: {
+        listing: { vendorId },
+        confirmedAt: { not: null },
+        status: "CANCELLED",
+        cancelledBy: "VENDOR",
+        cancelledAt: { gte: since },
+      },
+    }),
   ]);
 
   const avgResponseMins = responded.length
@@ -39,13 +53,25 @@ export async function refreshVendor(vendorId: string) {
     : null;
   const cancellationRate = confirmed ? vendorCancelled / confirmed : 0;
 
+  const standing = cancelStanding(recentCancelled, recentConfirmed);
+
   const approved = vendor.verificationStatus === "APPROVED";
-  const topRated = approved && qualifiesTopRated(reviews._avg.rating ?? 0, reviews._count, cancellationRate);
+  const topRated =
+    approved &&
+    standingAllowsTopRated(standing) &&
+    qualifiesTopRated(reviews._avg.rating ?? 0, reviews._count, cancellationRate);
 
   await prisma.vendor.update({
     where: { id: vendorId },
-    data: { avgResponseMins, cancellationRate, level: topRated ? "TOP_RATED" : approved ? "VERIFIED" : "NEW" },
+    data: {
+      avgResponseMins,
+      cancellationRate,
+      recentCancellations: recentCancelled,
+      cancelStanding: standing,
+      level: topRated ? "TOP_RATED" : approved ? "VERIFIED" : "NEW",
+    },
   });
+  const factor = STANDING_RANK_FACTOR[standing];
 
   const listings = await prisma.listing.findMany({
     where: { vendorId },
@@ -56,14 +82,17 @@ export async function refreshVendor(vendorId: string) {
       prisma.listing.update({
         where: { id: l.id },
         data: {
-          rankScore: rankScore({
-            ratingAvg: l.ratingAvg,
-            reviewCount: l.reviewCount,
-            avgResponseMins,
-            cancellationRate,
-          }),
+          rankScore:
+            factor *
+            rankScore({
+              ratingAvg: l.ratingAvg,
+              reviewCount: l.reviewCount,
+              avgResponseMins,
+              cancellationRate,
+            }),
         },
       }),
     ),
   );
+  return { previous: vendor.cancelStanding, standing };
 }

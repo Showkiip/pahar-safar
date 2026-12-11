@@ -7,6 +7,9 @@ import { SiteFrame } from "@/components/site-frame";
 import { prisma } from "@/lib/db";
 import { nextStep } from "@/lib/accounts";
 import { isStaff } from "@/lib/permissions";
+import { unreadMessages } from "@/lib/chat";
+import { refreshVendor } from "@/lib/metrics";
+import { realtimeConfig } from "@/lib/realtime";
 import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/strings";
 
@@ -21,10 +24,14 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const n = d.nav;
   const staff = isStaff(user.role);
   const vendor = user.role === "VENDOR" ? user.vendor : null;
+  // Cancellations stop counting after 90 days with no event to mark it, so a vendor
+  // with a warning has their record recomputed when they open their work area.
+  if (vendor && vendor.cancelStanding !== "GOOD") await refreshVendor(vendor.id);
 
-  const [unread, newBookings] = await Promise.all([
+  const [unread, newBookings, unreadChat] = await Promise.all([
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
     vendor ? prisma.booking.count({ where: { status: "REQUESTED", listing: { vendorId: vendor.id } } }) : 0,
+    unreadMessages(user.id),
   ]);
 
   const items: DashboardNavItem[] = [
@@ -45,6 +52,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           { href: "/bookings", label: n.bookings, icon: "bookings", group: "travel" },
           ...(vendor ? [] : [{ href: "/requests", label: n.requests, icon: "requests", group: "travel" } satisfies DashboardNavItem]),
         ] satisfies DashboardNavItem[])),
+    ...(staff
+      ? []
+      : [{ href: "/messages", label: n.messages, icon: "chat", group: vendor ? "business" : "travel", badge: unreadChat } satisfies DashboardNavItem]),
     { href: "/notifications", label: n.notifications, icon: "bell", group: "account", badge: unread },
     ...(staff ? [] : [{ href: "/verification", label: n.verification, icon: "shield", group: "account" } satisfies DashboardNavItem]),
     { href: "/account/settings", label: n.settings, icon: "settings", group: "account" },
@@ -110,6 +120,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       cta={cta}
       topbar={topbar}
       footer={footer}
+      realtime={{ config: realtimeConfig(), userId: user.id }}
     >
       {children}
     </DashboardFrame>

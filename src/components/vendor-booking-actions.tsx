@@ -1,4 +1,4 @@
-import type { BookingStatus } from "@prisma/client";
+import type { BookingStatus, CancelStanding } from "@prisma/client";
 import { acceptBooking, completeBooking, declineBooking, vendorCancelBooking } from "@/actions/booking";
 import { t } from "@/lib/strings";
 import { ActionDialog } from "./admin-actions";
@@ -9,11 +9,14 @@ export function BookingActions({
   status,
   ended,
   variant,
+  standing,
 }: {
   id: string;
   status: BookingStatus;
   ended: boolean;
   variant: "icon" | "button";
+  // Tells the vendor what this cancellation will do to their record.
+  standing: CancelStanding;
 }) {
   const v = t.vendor;
   if (status === "REQUESTED") {
@@ -67,7 +70,7 @@ export function BookingActions({
           icon="ban"
           label={v.cancelConfirmed}
           title={v.cancelTitle}
-          body={v.cancelBody}
+          body={`${v.cancelBody} ${t.standing.cancelWarning[standing]}`}
           confirmLabel={v.cancelConfirmed}
           success={v.cancelled}
         />

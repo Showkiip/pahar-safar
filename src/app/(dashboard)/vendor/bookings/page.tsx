@@ -96,7 +96,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
             <Td>
               <RowActions>
                 <IconLink href={`/vendor/bookings/${booking.id}`} icon="view" label={v.viewBooking} />
-                <BookingActions id={booking.id} status={booking.status} ended={toDateString(booking.endDate) <= today} variant="icon" />
+                <BookingActions id={booking.id} status={booking.status} ended={toDateString(booking.endDate) <= today} variant="icon" standing={vendor.cancelStanding} />
               </RowActions>
             </Td>
           </Tr>

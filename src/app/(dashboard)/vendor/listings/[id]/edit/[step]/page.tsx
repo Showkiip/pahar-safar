@@ -46,7 +46,7 @@ export default async function EditListingPage({ params, searchParams }: Props) {
       case 4:
         return <RequirementsStep listing={listing!} />;
       case 5:
-        return <GalleryStep listing={listing!} categoryKey={categoryKey} />;
+        return <GalleryStep listing={listing!} categoryKey={categoryKey} level={vendor.level} />;
       default: {
         const docs = await prisma.vendorDocument.findMany({
           where: { vendorId: vendor.id, OR: [{ listingId: null }, { listingId: id }] },

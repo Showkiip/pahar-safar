@@ -67,7 +67,7 @@ export async function approveListing(listingId: string): Promise<FormState> {
 
   const { count } = await prisma.listing.updateMany({
     where: { id: listingId, status: "PENDING" },
-    data: { status: "LIVE", rejectionReason: null },
+    data: { status: "LIVE", rejectionReason: null, publishedAt: listing.publishedAt ?? new Date() },
   });
   if (!count) return { error: a.stale };
   await refreshVendor(listing.vendorId); // computes the new listing's rank
@@ -296,7 +296,7 @@ export async function adminCancelBooking(bookingId: string, _: FormState, fd: Fo
 
   const { count } = await prisma.booking.updateMany({
     where: { id: bookingId, status: { in: ["REQUESTED", "CONFIRMED"] } },
-    data: { status: "CANCELLED", cancelledBy: "ADMIN", cancelReason: reason },
+    data: { status: "CANCELLED", cancelledBy: "ADMIN", cancelReason: reason, cancelledAt: new Date() },
   });
   if (!count) return { error: a.stale };
   const booking = await prisma.booking.findUnique({

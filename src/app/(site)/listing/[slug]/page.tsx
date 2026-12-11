@@ -15,7 +15,7 @@ import { providerLabel } from "@/lib/accounts";
 import { configFor, displayField, isActiveCategory, peopleLimit, type FieldValues } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import { durationLabel, formatDate, todayInPakistan } from "@/lib/format";
-import { asExtras, asFaqs, asRequirements } from "@/lib/listing-content";
+import { asExtras, asFaqs, asListingFiles, asRequirements } from "@/lib/listing-content";
 import { can } from "@/lib/permissions";
 import { recordClick } from "@/lib/stats";
 import { absoluteUrl } from "@/lib/seo";
@@ -204,6 +204,27 @@ export default async function ListingPage({ params }: Props) {
             {listing.description && <div className="mt-2"><RichText text={listing.description} /></div>}
           </section>
 
+          {asListingFiles(listing.files).length > 0 && (
+            <section className="mt-8">
+              <h2 className="text-lg font-semibold">{l.files}</h2>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {asListingFiles(listing.files).map((file) => (
+                  <li key={file.url}>
+                    <a
+                      href={file.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm hover:border-accent"
+                    >
+                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-red-600">PDF</span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {facts.length > 0 && (
             <section className="mt-8">
               <h2 className="text-lg font-semibold">{l.details}</h2>
@@ -251,6 +272,11 @@ export default async function ListingPage({ params }: Props) {
             {listing.vendor.avgResponseMins !== null && (
               <p className="text-sm text-muted">{l.respondsIn(durationLabel(listing.vendor.avgResponseMins))}</p>
             )}
+            <p className={`text-sm ${listing.vendor.recentCancellations ? "text-amber-700" : "text-muted"}`}>
+              {listing.vendor.recentCancellations
+                ? t.standing.publicSome(listing.vendor.recentCancellations)
+                : t.standing.publicNone}
+            </p>
           </section>
 
           {faqs.length > 0 && (

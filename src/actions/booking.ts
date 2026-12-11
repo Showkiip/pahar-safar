@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { normalizePhone, parseDateInput, toDateString, todayInPakistan } from "@/lib/format";
 import { asExtras, asRequirements, extraAmount, type BookedExtra, type BookingAnswer } from "@/lib/listing-content";
+import { refreshAfterCancellation } from "@/lib/cancellations";
 import { refreshListingRating, refreshVendor } from "@/lib/metrics";
 import { notify, notifyTourist, notifyVendorOf } from "@/lib/notifications";
 import { requireUser, requireVendor } from "@/lib/session";
@@ -141,6 +142,7 @@ export async function declineBooking(id: string): Promise<FormState> {
   const moved = await transition({ id, listing: { vendorId: vendor.id } }, ["REQUESTED"], {
     status: "CANCELLED",
     cancelledBy: "VENDOR",
+    cancelledAt: new Date(),
     respondedAt: new Date(),
   });
   if (moved) await notifyTourist(id, "bookingDeclined");
@@ -152,9 +154,14 @@ export async function vendorCancelBooking(id: string): Promise<FormState> {
   const moved = await transition({ id, listing: { vendorId: vendor.id } }, ["CONFIRMED"], {
     status: "CANCELLED",
     cancelledBy: "VENDOR",
+    cancelledAt: new Date(),
   });
-  if (moved) await notifyTourist(id, "bookingCancelledByVendor");
-  return finishVendorAction(vendor.id, moved);
+  if (!moved) return { error: e.stale };
+  await notifyTourist(id, "bookingCancelledByVendor");
+  // Cancelling a confirmed booking counts against the vendor's record.
+  await refreshAfterCancellation(vendor.id);
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function touristCancelBooking(id: string): Promise<FormState> {
@@ -162,6 +169,7 @@ export async function touristCancelBooking(id: string): Promise<FormState> {
   const moved = await transition({ id, touristId: user.id }, ["REQUESTED", "CONFIRMED"], {
     status: "CANCELLED",
     cancelledBy: "TOURIST",
+    cancelledAt: new Date(),
   });
   if (!moved) return { error: e.stale };
   await notifyVendorOf(id, "bookingCancelledByTourist", { name: user.name });

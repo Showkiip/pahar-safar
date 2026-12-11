@@ -88,6 +88,14 @@ sign up once with your own address to check the email arrives (look in spam too)
 Optional, to send notifications by WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`,
 `WHATSAPP_TEMPLATE` (see `.env.example`).
 
+**Instant chat (optional).** Chat works without this: an open conversation checks for
+new messages every few seconds. For instant delivery, create a free app at
+[pusher.com](https://pusher.com) (Channels, pick the cluster nearest your visitors, for
+example `ap2` for Mumbai), then add `PUSHER_APP_ID`, `PUSHER_KEY`, `PUSHER_SECRET` and
+`PUSHER_CLUSTER` from its **App Keys** page and redeploy. The site's security policy
+already allows connections to Pusher. Each signed-in visitor with the site open uses one
+connection, so check the plan's connection and message limits as traffic grows.
+
 Your username (the `u123456789` part) is shown in hPanel under the website's details
 or in **File Manager**. `NEXT_PUBLIC_SITE_URL` is built into the pages, so after
 changing it, redeploy.

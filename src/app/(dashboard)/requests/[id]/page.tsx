@@ -11,6 +11,7 @@ import { billableUnits, isActiveCategory } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import { durationLabel, formatPrice, toDateString } from "@/lib/format";
 import { requireUser } from "@/lib/session";
+import { MessageButton } from "@/components/message-button";
 import { t } from "@/lib/strings";
 import { cityPathOf, startingPricesFor } from "@/lib/trip-request-queries";
 import { canAcceptOffers, requestState, typicalRange } from "@/lib/trip-requests";
@@ -106,11 +107,12 @@ export default async function TripRequestPage({ params }: Props) {
               </Link>
             </p>
             <p className="mt-2 whitespace-pre-line rounded bg-gray-50 p-2 text-sm">{offer.note}</p>
-            {acceptable && offer.status === "ACTIVE" && offer.listing.status === "LIVE" && (
-              <div className="mt-3">
+            <div className="mt-3 flex flex-wrap gap-2">
+              {acceptable && offer.status === "ACTIVE" && offer.listing.status === "LIVE" && (
                 <ActionButton action={acceptOffer.bind(null, offer.id)} variant="primary">{r.accept}</ActionButton>
-              </div>
-            )}
+              )}
+              {(offer.status === "ACTIVE" || offer.status === "ACCEPTED") && <MessageButton kind="OFFER" refId={offer.id} />}
+            </div>
           </li>
         ))}
       </ul>

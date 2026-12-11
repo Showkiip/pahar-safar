@@ -47,3 +47,14 @@ export function parseJsonField(raw: FormDataEntryValue | null): unknown {
     return [];
   }
 }
+
+const listingFileSchema = z.object({ url: z.string(), name: z.string(), size: z.number() });
+export type ListingFile = z.infer<typeof listingFileSchema>;
+export const asListingFiles = (value: unknown) => read(listingFileSchema, value);
+
+// Keeps a readable file name for the download link, without anything that could
+// break a page or a header.
+export function pdfName(raw: string) {
+  const base = raw.replace(/\.pdf$/i, "").replace(/[^\p{L}\p{N} ._()-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  return `${base || "document"}.pdf`;
+}

@@ -9,6 +9,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ path: stri
       "Content-Type": file.contentType,
       "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
+      // A PDF opens in the browser's viewer without access to the site.
+      ...(file.contentType === "application/pdf" && { "Content-Security-Policy": "sandbox", "Content-Disposition": "inline" }),
     },
   });
 }

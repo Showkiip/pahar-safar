@@ -10,6 +10,7 @@ import { billableUnits, isActiveCategory } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import { formatPrice, toDateString } from "@/lib/format";
 import { requireVendor } from "@/lib/session";
+import { MessageButton } from "@/components/message-button";
 import { t } from "@/lib/strings";
 import { cityPathOf, listingsForRequest, requestsForVendor, startingPricesFor } from "@/lib/trip-request-queries";
 import { acceptsOffers, NOTE_MIN, OFFER_NOTE_MAX, requestState, typicalRange } from "@/lib/trip-requests";
@@ -82,9 +83,12 @@ export default async function VendorRequestPage({ params }: Props) {
             </p>
           )}
           {mine.status === "DECLINED" && <p className="mt-3 text-sm text-muted">{vr.lost}</p>}
-          {mine.status === "ACTIVE" && request.status === "OPEN" && (
-            <div className="mt-3">
-              <ActionButton action={withdrawOffer.bind(null, mine.id)}>{vr.withdraw}</ActionButton>
+          {(mine.status === "ACTIVE" || mine.status === "ACCEPTED") && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <MessageButton kind="OFFER" refId={mine.id} />
+              {mine.status === "ACTIVE" && request.status === "OPEN" && (
+                <ActionButton action={withdrawOffer.bind(null, mine.id)}>{vr.withdraw}</ActionButton>
+              )}
             </div>
           )}
         </section>

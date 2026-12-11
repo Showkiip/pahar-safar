@@ -1,6 +1,14 @@
 // All UI text lives here so Urdu can be added later: add a `ur` object with the
 // same shape and choose between them in `t`.
-export type NotificationParams = { listing?: string; name?: string; rating?: string; reason?: string; trip?: string; price?: string };
+export type NotificationParams = {
+  listing?: string;
+  name?: string;
+  rating?: string;
+  reason?: string;
+  trip?: string;
+  price?: string;
+  count?: string;
+};
 
 const en = {
   brand: "Pahar Safar",
@@ -116,6 +124,7 @@ const en = {
     languages: "Languages",
     cancellation: "Cancellation policy",
     aboutVendor: "About the vendor",
+    files: "Brochures and itineraries",
     respondsIn: (time: string) => `Usually responds in ${time}`,
     faq: "Frequently asked questions",
     reviews: "Reviews",
@@ -578,6 +587,88 @@ const en = {
       admin: "Admin accounts do not need an identity check.",
     },
   },
+  limits: {
+    title: "Your level and limits",
+    usage: (used: number, limit: number | null) =>
+      limit === null ? `${used} listings live or waiting. No limit at your level.` : `${used} of ${limit} listings used`,
+    levelLine: (level: string) => `Your level: ${level}`,
+    columns: { level: "Level", listings: "Listings", photos: "Photos per listing", pdfs: "PDF files per listing" },
+    unlimited: "Unlimited",
+    howToGrow: {
+      NEW: "Verify your identity to list up to 10 services with more photos and PDFs.",
+      VERIFIED: "Reach Top rated (4.7 stars or more from 5+ reviews, with few cancellations) to list without limit.",
+      TOP_RATED: "You have the highest level. Keep cancellations low to stay here.",
+    },
+    blockedTitle: "You can't add another listing right now",
+    full: (limit: number) => `You are using all ${limit} listings your level allows.`,
+    restricted: "Your account is restricted because of cancelled bookings, so you cannot add new listings. Listings that were live before can still be edited.",
+    verifyCta: "Verify your identity",
+    backToListings: "Back to my listings",
+    submitBlocked: (limit: number) =>
+      `Your level allows ${limit} listings live or waiting for approval. Pause or finish another listing first, or move up a level.`,
+  },
+  standing: {
+    title: "Cancellation record",
+    recent: (n: number) => (n === 1 ? "1 cancelled booking in the last 90 days" : `${n} cancelled bookings in the last 90 days`),
+    labels: {
+      GOOD: "Good",
+      WARNING: "Warning",
+      FINAL_WARNING: "Final warning",
+      RESTRICTED: "Restricted",
+      UNDER_REVIEW: "Under review",
+    },
+    explain: {
+      GOOD: "No cancelled bookings in the last 90 days. Keep it that way to rank higher.",
+      WARNING: "You cancelled a confirmed booking. One more and your listings move lower in search.",
+      FINAL_WARNING: "Your listings appear lower in search. One more cancellation and you cannot add new listings.",
+      RESTRICTED: "You cannot add new listings or be Top rated, and your listings appear much lower in search.",
+      UNDER_REVIEW: "Our team is reviewing your account and may suspend it. Your listings appear at the bottom of search.",
+    },
+    lifts: "Each cancellation stops counting 90 days after it happened.",
+    rules: "Only cancelling a booking you already accepted counts. Declining a new request does not.",
+    cancelWarning: {
+      GOOD: "This will be a cancellation on your record. Your first one in 90 days brings a warning.",
+      WARNING: "This will be your 2nd cancellation in 90 days. Your listings will move lower in search.",
+      FINAL_WARNING: "This will be your 3rd cancellation in 90 days. You will not be able to add new listings.",
+      RESTRICTED: "Your account is already restricted. More cancellations can lead to a review and suspension.",
+      UNDER_REVIEW: "Your account is under review. More cancellations can lead to suspension.",
+    },
+    publicNone: "No cancellations in 90 days",
+    publicSome: (n: number) => (n === 1 ? "1 cancellation in 90 days" : `${n} cancellations in 90 days`),
+  },
+  chat: {
+    title: "Messages",
+    intro: "Talk to travellers, companies and guides about bookings and trips.",
+    empty: "No conversations yet",
+    emptyHint: "A conversation starts when you message someone from a booking, an offer or your team.",
+    pick: "Choose a conversation to read it.",
+    back: "All messages",
+    message: "Message",
+    placeholder: "Write a message",
+    send: "Send",
+    sending: "Sending...",
+    attach: "Attach photo or PDF",
+    removeFile: (name: string) => `Remove ${name}`,
+    you: "You",
+    today: "Today",
+    yesterday: "Yesterday",
+    noMessages: "No messages yet. Say hello and ask anything about the trip.",
+    contactLocked: "Phone numbers, emails and chat links can be shared once the booking is confirmed.",
+    contactBlocked: "Remove the phone number, email or link. Contact details are shared once the booking is confirmed.",
+    tooLong: (n: number) => `Messages can be up to ${n} characters.`,
+    emptyMessage: "Write a message or attach a file.",
+    tooManyFiles: (n: number) => `You can attach up to ${n} files.`,
+    tooFast: "You are sending messages too quickly. Wait a minute and try again.",
+    failed: "The message was not sent. Check your connection and try again.",
+    notAllowed: "You can't message about this.",
+    live: "Live",
+    offline: "Updating every few seconds",
+    kinds: { BOOKING: "Booking", OFFER: "Trip offer", TEAM: "Team" },
+    teamTitle: "Team chat",
+    unread: (n: number) => `${n} unread`,
+    file: "File",
+    enterHint: "Enter to send, Shift+Enter for a new line",
+  },
   dashboard: {
     groups: { travel: "Travel", business: "Business", account: "Account" },
     nav: {
@@ -594,6 +685,7 @@ const en = {
       team: "Team",
       analytics: "Analytics",
       admin: "Admin console",
+      messages: "Messages",
     },
     menu: "Menu",
     openMenu: "Open menu",
@@ -814,6 +906,10 @@ const en = {
     galleryNotice: "Only upload photos that you own or have permission to use.",
     imagesTitle: (n: number) => `Images (up to ${n})`,
     imagesIntro: "JPG, PNG or WebP, up to 5 MB each.",
+    pdfsTitle: (n: number) => `Brochure or itinerary (PDF, up to ${n})`,
+    pdfsIntro: "Optional. Tourists can open these from your listing. Do not include phone numbers or emails.",
+    addPdf: "Add PDF",
+    levelLimit: (level: string) => `Limits for your level (${level}). Move up a level to add more.`,
     primary: "Primary",
     dropPhoto: "Drag & drop a photo or",
     browse: "Browse",
@@ -854,6 +950,7 @@ const en = {
       description: "Description must be 120 to 1,200 characters.",
       photosMin: "Add at least one image.",
       photosMax: (n: number) => `You can add up to ${n} images.`,
+      pdfsMax: (n: number) => `You can add up to ${n} PDF files.`,
       languages: "Choose at least one language.",
       cancellation: "Choose a cancellation policy.",
       phone: "Enter a valid Pakistani mobile number, such as 03001234567.",
@@ -880,6 +977,7 @@ const en = {
     badType: "Only JPG, PNG or WebP images are allowed.",
     badDocType: "Only JPG, PNG, WebP or PDF files are allowed.",
     tooLarge: "Each file must be 5 MB or smaller.",
+    pdfOnly: "Only PDF files are allowed here.",
   },
   blog: {
     indexTitle: "Gilgit-Baltistan travel blog",
@@ -1340,6 +1438,17 @@ const en = {
       bookingCancelledByAdmin: (p: NotificationParams) => `Pahar Safar cancelled the booking for "${p.listing}": ${p.reason}`,
       tripRequestClosedByAdmin: (p: NotificationParams) => `Pahar Safar closed your trip request (${p.trip}): ${p.reason}`,
       accountSuspended: (p: NotificationParams) => `Your account has been suspended: ${p.reason}`,
+      cancelWarning: () =>
+        "Warning: you cancelled a confirmed booking. Cancellations lower your place in search and can limit your account. Please only accept trips you can run.",
+      cancelFinalWarning: (p: NotificationParams) =>
+        `Final warning: ${p.count} cancelled bookings in the last 90 days. Your listings now appear lower in search. One more and you cannot add new listings.`,
+      cancelRestricted: (p: NotificationParams) =>
+        `Your account is restricted after ${p.count} cancelled bookings in the last 90 days. You cannot add new listings and you are not shown as Top rated. This lifts as older cancellations pass 90 days.`,
+      cancelUnderReview: (p: NotificationParams) =>
+        `Your account is under review after ${p.count} cancelled bookings in the last 90 days. Our team will contact you and may suspend the account.`,
+      cancelReviewNeeded: (p: NotificationParams) =>
+        `${p.name} cancelled ${p.count} confirmed bookings in 90 days. Review the account.`,
+      newMessage: (p: NotificationParams) => `New message from ${p.name}: ${p.trip}`,
     },
     emailSubject: "Update from Pahar Safar",
     open: "Open",

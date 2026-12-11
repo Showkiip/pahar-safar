@@ -27,6 +27,16 @@ enum VendorLevel {
   TOP_RATED
 }
 
+// How a vendor stands after cancelling confirmed bookings in the last 90 days. The
+// rules are in src/lib/vendor-rules.ts.
+enum CancelStanding {
+  GOOD
+  WARNING
+  FINAL_WARNING
+  RESTRICTED
+  UNDER_REVIEW
+}
+
 enum VerificationStatus {
   UNSUBMITTED
   PENDING
@@ -163,27 +173,27 @@ enum OfferStatus {
 }
 
 model User {
-  id                String         @id @default(cuid())
+  id                String               @id @default(cuid())
   name              String
-  email             String?        @unique
-  phone             String?        @unique
+  email             String?              @unique
+  phone             String?              @unique
   passwordHash      String
-  role              Role           @default(TOURIST)
+  role              Role                 @default(TOURIST)
   emailVerifiedAt   DateTime?
   // Sessions started before this are no longer accepted.
   passwordChangedAt DateTime?
   // Set by "sign out of all devices"; sessions started before it are refused too.
   sessionsRevokedAt DateTime?
   // Wrong passwords in a row; the account is locked for a while after too many.
-  failedLogins      Int            @default(0)
+  failedLogins      Int                  @default(0)
   lockedUntil       DateTime?
   lastLoginAt       DateTime?
   // A suspended person cannot sign in. Their bookings and reviews stay for the record.
   suspendedAt       DateTime?
-  suspendedReason   String?        @db.Text
+  suspendedReason   String?              @db.Text
   // Off means in-app only: no WhatsApp or email.
-  notifyExternal    Boolean        @default(true)
-  createdAt         DateTime       @default(now())
+  notifyExternal    Boolean              @default(true)
+  createdAt         DateTime             @default(now())
   vendor            Vendor?
   bookings          Booking[]
   reviews           Review[]
@@ -191,6 +201,8 @@ model User {
   tripRequests      TripRequest[]
   kyc               Kyc?
   authTokens        AuthToken[]
+  conversations     ConversationMember[]
+  messages          Message[]
 }
 
 // Single-use links sent by email. Only a SHA-256 hash of the token is stored, so a
@@ -276,27 +288,30 @@ model Notification {
 }
 
 model Vendor {
-  id                 String             @id @default(cuid())
-  userId             String             @unique
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  displayName        String
-  kind               AccountKind        @default(INDIVIDUAL)
+  id                  String             @id @default(cuid())
+  userId              String             @unique
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName         String
+  kind                AccountKind        @default(INDIVIDUAL)
   // Empty for accounts made before account types existed.
-  providerType       ProviderType?
-  phone              String?
-  level              VendorLevel        @default(NEW)
-  verificationStatus VerificationStatus @default(UNSUBMITTED)
-  verificationNote   String?            @db.Text
-  payoutMethod       PayoutMethod?
-  payoutAccount      String?
-  avgResponseMins    Int?
-  cancellationRate   Float              @default(0)
-  createdAt          DateTime           @default(now())
-  listings           Listing[]
-  documents          VendorDocument[]
-  offers             Offer[]
-  members            Membership[]       @relation("CompanyMembers")
-  memberships        Membership[]       @relation("MemberOf")
+  providerType        ProviderType?
+  phone               String?
+  level               VendorLevel        @default(NEW)
+  verificationStatus  VerificationStatus @default(UNSUBMITTED)
+  verificationNote    String?            @db.Text
+  payoutMethod        PayoutMethod?
+  payoutAccount       String?
+  avgResponseMins     Int?
+  cancellationRate    Float              @default(0)
+  // Confirmed bookings this vendor cancelled in the last 90 days, and what that means.
+  recentCancellations Int                @default(0)
+  cancelStanding      CancelStanding     @default(GOOD)
+  createdAt           DateTime           @default(now())
+  listings            Listing[]
+  documents           VendorDocument[]
+  offers              Offer[]
+  members             Membership[]       @relation("CompanyMembers")
+  memberships         Membership[]       @relation("MemberOf")
 
   @@index([verificationStatus])
   @@index([kind, verificationStatus])
@@ -377,6 +392,8 @@ model Listing {
   description        String?            @db.Text
   tags               Json               @default("[]")
   photos             Json               @default("[]")
+  // Public PDFs such as a brochure or itinerary: [{ url, name, size }].
+  files              Json               @default("[]")
   // Category-specific fields, shaped by src/lib/categories.ts.
   attributes         Json               @default("{}")
   faqs               Json               @default("[]")
@@ -393,6 +410,9 @@ model Listing {
   ratingAvg          Float              @default(0)
   reviewCount        Int                @default(0)
   rankScore          Float              @default(0)
+  // First approval. A listing that was live once is not a new listing, so the
+  // listing limit does not apply when it comes back from an edit.
+  publishedAt        DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   packages           Package[]
@@ -461,6 +481,7 @@ model Booking {
   status       BookingStatus @default(REQUESTED)
   cancelledBy  BookingActor?
   cancelReason String?       @db.Text
+  cancelledAt  DateTime?
   respondedAt  DateTime?
   confirmedAt  DateTime?
   createdAt    DateTime      @default(now())
@@ -564,4 +585,53 @@ model Review {
   createdAt DateTime @default(now())
 
   @@index([listingId, createdAt])
+}
+
+// A conversation is about one booking, one offer or one team link, so there is never
+// more than one thread for the same thing.
+enum ConversationKind {
+  BOOKING
+  OFFER
+  TEAM
+}
+
+model Conversation {
+  id            String               @id @default(cuid())
+  kind          ConversationKind
+  // The booking, offer or membership id.
+  refId         String
+  lastMessageAt DateTime             @default(now())
+  createdAt     DateTime             @default(now())
+  members       ConversationMember[]
+  messages      Message[]
+
+  @@unique([kind, refId])
+  @@index([lastMessageAt])
+}
+
+model ConversationMember {
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadAt     DateTime?
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+// Attachments are photos and PDFs in the private file area, served only to members:
+// [{ key, name, type, size }].
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body           String       @db.Text
+  attachments    Json         @default("[]")
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
 }

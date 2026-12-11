@@ -34,6 +34,7 @@ const ICONS: Record<string, string> = {
   logout: "M9 21H5V3h4M16 17l5-5-5-5M21 12H9",
   phone: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z",
   arrow: "M5 12h14M13 5l7 7-7 7",
+  chat: "M21 12a8 8 0 0 1-11.8 7L3 21l2-6.2A8 8 0 1 1 21 12zM8 11h.01M12 11h.01M16 11h.01",
 };
 
 export function Icon({ name, className = "h-5 w-5" }: { name: string; className?: string }) {
