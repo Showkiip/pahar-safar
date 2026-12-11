@@ -302,7 +302,7 @@ export function ChatThread({
                   grow();
                 }}
                 onKeyDown={onKeyDown}
-                className="block max-h-40 min-h-11 w-full resize-none rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-[15px] leading-6 shadow-sm placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
+                className="block max-h-40 min-h-11 w-full resize-none rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-base leading-6 shadow-sm placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
               />
             </label>
             <button
