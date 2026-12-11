@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { numberChoices, type FieldDef } from "@/lib/categories";
 import { t } from "@/lib/strings";
 import { FieldError, stripNonDigits, useFormErrors } from "./form";
@@ -25,18 +25,38 @@ export function PricingTable({
   defs,
   initialOffer,
   unitLabel,
+  nameIdeas,
 }: {
   tiers: TierValues[];
   defs: FieldDef[];
   initialOffer: boolean;
   unitLabel: string;
+  nameIdeas: readonly string[];
 }) {
   const [offer, setOffer] = useState(initialOffer);
   const [active, setActive] = useState<TierKey>("BASIC");
+  // The package a suggested name goes into: the name box last clicked, or the
+  // package shown on a phone.
+  const [target, setTarget] = useState<TierKey>("BASIC");
   const errors = useFormErrors();
+  const table = useRef<HTMLDivElement>(null);
 
   const visible = offer ? tiers : tiers.filter((x) => x.tier === "BASIC");
   const current = visible.some((x) => x.tier === active) ? active : "BASIC";
+  const fillTarget = visible.some((x) => x.tier === target) ? target : current;
+
+  const nameBox = (tier: TierKey) => table.current?.querySelector<HTMLTextAreaElement>(`textarea[name="${tier}.name"]`);
+  const pickIdea = (idea: string) => {
+    const box = nameBox(fillTarget);
+    if (!box) return;
+    box.value = idea;
+    // Move on to the next package without a name, so three taps name all three.
+    const next = visible.find((x) => x.tier !== fillTarget && !nameBox(x.tier)?.value.trim());
+    if (next) {
+      setTarget(next.tier);
+      setActive(next.tier);
+    }
+  };
   const gridCols = offer
     ? "grid grid-cols-[96px_minmax(0,1fr)] md:grid-cols-[190px_repeat(3,minmax(0,1fr))]"
     : "grid grid-cols-[96px_minmax(0,1fr)] md:grid-cols-[190px_minmax(0,1fr)]";
@@ -127,7 +147,10 @@ export function PricingTable({
             <button
               key={tier}
               type="button"
-              onClick={() => setActive(tier)}
+              onClick={() => {
+                setActive(tier);
+                setTarget(tier);
+              }}
               aria-pressed={tier === current}
               className={`flex-1 rounded-md border px-2 py-2 text-sm font-semibold ${
                 tier === current ? "border-ink bg-ink text-white" : "border-line bg-white"
@@ -140,7 +163,26 @@ export function PricingTable({
         </div>
       )}
 
-      <div className="overflow-hidden border border-gray-300 bg-white">
+      {nameIdeas.length > 0 && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p className="text-sm font-semibold text-ink">{w.nameIdeasTitle}</p>
+          <p className="mt-0.5 text-sm text-muted">{w.nameIdeasFills(t.tiers[fillTarget])}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {nameIdeas.map((idea) => (
+              <button
+                key={idea}
+                type="button"
+                onClick={() => pickIdea(idea)}
+                className="inline-flex min-h-10 items-center rounded-full border border-slate-300 bg-white px-4 text-sm font-medium text-ink hover:border-accent hover:bg-accent-soft"
+              >
+                {idea}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div ref={table} className="overflow-hidden border border-gray-300 bg-white">
         <div className={gridCols}>
           <div className="bg-gray-50" />
           {visible.map(({ tier }) => (
@@ -159,7 +201,8 @@ export function PricingTable({
               rows={2}
               maxLength={35}
               defaultValue={tier.name}
-              className={`${cellInput} block resize-none`}
+              onFocus={() => setTarget(tier.tier)}
+              className={`${cellInput} block resize-none ${offer && tier.tier === fillTarget ? "md:bg-accent-soft/50" : ""}`}
             />
             {error(`${tier.tier}.name`)}
           </>

@@ -97,11 +97,14 @@ export function FieldError({ name }: { name: string }) {
   return message ? <p className="mt-1 text-sm text-danger">{message}</p> : null;
 }
 
-// Fields inside render with the label and help on the left, input on the right.
+// Fields inside render with the label and help on the left and the input on the
+// right, but only when the form itself is wide enough (a container query, so the
+// sidebar and tips panel are taken into account). Narrower, the label sits on top
+// and the input gets the full width.
 export function RowLayout({ children }: { children: ReactNode }) {
   return (
     <RowContext value={true}>
-      <div className="space-y-9">{children}</div>
+      <div className="@container space-y-9">{children}</div>
     </RowContext>
   );
 }
@@ -120,7 +123,7 @@ export function RowFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-2 md:grid-cols-[230px_minmax(0,1fr)] md:gap-10">
+    <div className="grid gap-3 @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-10">
       <div>
         <label htmlFor={name} className="block text-base font-semibold">
           {label}

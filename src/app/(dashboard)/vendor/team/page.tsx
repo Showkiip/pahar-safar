@@ -107,10 +107,14 @@ export default async function TeamPage({ searchParams }: Props) {
       {isCompany ? (
         <section className={`${cardClass} mb-6`}>
           <h2 className="mb-4 text-base font-semibold text-ink">{tm.invite}</h2>
-          <ActionForm action={inviteMember} className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end">
-            <TextInput name="identifier" label={tm.identifier} hint={tm.inviteHint} mark="required" autoComplete="off" />
+          {/* The hint sits under the whole row, so the field, the role and the button line up. */}
+          <ActionForm action={inviteMember} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-start">
+            <TextInput name="identifier" label={tm.identifier} mark="required" autoComplete="off" />
             <SelectInput name="role" label={tm.role} mark="required" options={roleOptions} defaultValue="GUIDE" />
-            <SubmitButton>{tm.sendInvite}</SubmitButton>
+            <div className="sm:pt-[26px]">
+              <SubmitButton>{tm.sendInvite}</SubmitButton>
+            </div>
+            <p className="text-sm text-muted sm:col-span-3">{tm.inviteHint}</p>
           </ActionForm>
         </section>
       ) : (

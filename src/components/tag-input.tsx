@@ -23,11 +23,11 @@ export function TagInput({ name, initial }: { name: string; initial: string[] })
       <p className="text-base font-semibold">{w.tagsTitle}</p>
       <p className="mb-3 mt-1 text-sm text-muted">{w.tagsIntro}</p>
       <input type="hidden" name={name} value={[...tags, draft].join(",")} />
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border border-gray-300 bg-white p-2 focus-within:border-accent">
+      <div className="flex min-h-12 flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white p-2 shadow-sm focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
         {tags.map((tag) => (
-          <span key={tag} className="flex items-center gap-1.5 bg-gray-100 px-2.5 py-1.5 text-xs font-semibold uppercase text-muted">
+          <span key={tag} className="flex items-center gap-1 rounded-full bg-accent-soft py-1 pl-3 pr-1 text-sm font-medium text-accent-dark">
             {tag}
-            <button type="button" aria-label={w.removeTag(tag)} onClick={() => setTags(tags.filter((x) => x !== tag))} className="-my-1.5 -mr-2 flex h-8 w-8 items-center justify-center text-base hover:text-ink">
+            <button type="button" aria-label={w.removeTag(tag)} onClick={() => setTags(tags.filter((x) => x !== tag))} className="flex h-8 w-8 items-center justify-center rounded-full text-base hover:bg-white/70">
               ×
             </button>
           </span>

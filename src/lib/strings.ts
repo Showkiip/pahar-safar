@@ -861,6 +861,13 @@ const en = {
     offerPackages: "Offer packages",
     packagesTitle: "Packages",
     packageNamePlaceholder: "Name your package",
+    nameIdeasTitle: "Common package names",
+    nameIdeasFills: (tier: string) => `Tap one to use it for the ${tier} package. You can still type your own.`,
+    nameIdeas: {
+      STAY: ["Solo traveller", "Couple", "Family", "Group", "Honeymoon", "Budget room", "Deluxe room"],
+      TRANSPORT: ["One way", "Return trip", "Half day", "Full day", "Multi-day tour", "Airport pickup"],
+      GUIDE: ["Half day", "Full day", "Multi-day trek", "Private tour", "Group tour", "Family tour"],
+    },
     packageDetailsPlaceholder: "Describe the details of your offering",
     packageName: "Package name",
     packageDetails: "Package description",

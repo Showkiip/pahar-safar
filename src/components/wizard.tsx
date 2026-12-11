@@ -191,6 +191,7 @@ export function PricingStep({
         defs={config.packageFields}
         initialOffer={active.length !== 1}
         unitLabel={t.units[config.unit].per}
+        nameIdeas={w.nameIdeas[categoryKey]}
       />
       <ExtrasEditor presets={config.extras} initial={asExtras(extras)} unitLabel={t.units[config.unit].per} />
       <Actions label={w.saveContinue} />
