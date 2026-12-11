@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ListingLink } from "@/components/listing-link";
 import Link from "next/link";
 import { Icon } from "@/components/admin-icons";
 import { Badge, Panel, TONE } from "@/components/admin-ui";
@@ -27,7 +28,7 @@ export default async function AccountPage() {
       where: { touristId: user.id, status: { in: ["REQUESTED", "CONFIRMED"] }, endDate: { gte: today } },
       orderBy: { startDate: "asc" },
       take: 3,
-      include: { listing: { select: { title: true, slug: true, photos: true, location: { select: { name: true } } } } },
+      include: { listing: { select: { title: true, slug: true, status: true, photos: true, location: { select: { name: true } } } } },
     }),
     prisma.booking.count({ where: { touristId: user.id, status: "CONFIRMED", endDate: { gte: today } } }),
     prisma.booking.count({ where: { touristId: user.id, status: "REQUESTED" } }),
@@ -113,7 +114,7 @@ export default async function AccountPage() {
                     </div>
                     <div className="min-w-0 flex-1 text-sm">
                       <div className="flex items-start justify-between gap-3">
-                        <Link href={`/listing/${b.listing.slug}`} className="line-clamp-1 font-medium text-ink hover:underline">{b.listing.title}</Link>
+                        <ListingLink listing={b.listing} className="line-clamp-1 font-medium text-ink hover:underline">{b.listing.title}</ListingLink>
                         <Badge tone={TONE.booking[b.status]}>{t.booking.status[b.status]}</Badge>
                       </div>
                       <p className="mt-0.5 text-slate-500">

@@ -27,7 +27,11 @@ export default async function AdminListingsPage({ searchParams }: Props) {
   const status = sp.status && sp.status in STATUS ? sp.status : "pending";
   const { q, page } = listParams(sp);
 
-  const search: Prisma.ListingWhereInput = q ? { OR: [{ title: { contains: q } }, { vendor: { displayName: { contains: q } } }] } : {};
+  // Custom-trip listings are hidden holders for offers, not real listings.
+  const search: Prisma.ListingWhereInput = {
+    status: { not: "CUSTOM" },
+    ...(q && { OR: [{ title: { contains: q } }, { vendor: { displayName: { contains: q } } }] }),
+  };
   const where: Prisma.ListingWhereInput = { ...search, ...(STATUS[status] && { status: STATUS[status] }) };
   const [listings, total, counts] = await Promise.all([
     prisma.listing.findMany({

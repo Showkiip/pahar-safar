@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requestTitle } from "@/lib/trip-request-queries";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteUser, reactivateUser, setUserRole, suspendUser, unlockUser, updateUser } from "@/actions/admin";
@@ -26,7 +27,7 @@ export default async function AdminUserPage({ params }: Props) {
     where: { id },
     include: {
       kyc: { select: { id: true, status: true, submittedAt: true, note: true } },
-      vendor: { select: { id: true, displayName: true, kind: true, providerType: true, verificationStatus: true, _count: { select: { listings: true } } } },
+      vendor: { select: { id: true, displayName: true, kind: true, providerType: true, verificationStatus: true, _count: { select: { listings: { where: { status: { not: "CUSTOM" } } } } } } },
       bookings: { orderBy: { createdAt: "desc" }, take: 8, include: { listing: { select: { title: true } } } },
       tripRequests: { orderBy: { createdAt: "desc" }, take: 5, include: { category: true, location: true } },
       _count: { select: { bookings: true, reviews: true, tripRequests: true } },
@@ -167,7 +168,7 @@ export default async function AdminUserPage({ params }: Props) {
                     <li key={r.id}>
                       <Link href={`/admin/requests/${r.id}`} className="flex items-center justify-between gap-4 px-5 py-3 text-sm hover:bg-slate-50">
                         <div className="min-w-0">
-                          <p className="truncate font-medium text-slate-900">{t.requests.summary(t.categories[r.category.key].name, r.location.name)}</p>
+                          <p className="truncate font-medium text-slate-900">{requestTitle(r)}</p>
                           <p className="text-xs text-slate-500">{formatDate(r.startDate)}</p>
                         </div>
                         <Badge tone={TONE.request[state]}>{t.requests.states[state]}</Badge>

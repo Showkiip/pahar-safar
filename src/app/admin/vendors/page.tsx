@@ -41,7 +41,7 @@ export default async function AdminVendorsPage({ searchParams }: Props) {
       orderBy: { createdAt: status === "pending" ? "asc" : "desc" },
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
-      include: { user: { select: { email: true, phone: true, kyc: { select: { status: true } } } }, _count: { select: { listings: true } } },
+      include: { user: { select: { email: true, phone: true, kyc: { select: { status: true } } } }, _count: { select: { listings: { where: { status: { not: "CUSTOM" } } } } } },
     }),
     prisma.vendor.count({ where }),
     prisma.vendor.groupBy({ by: ["verificationStatus"], where: search, _count: true }),

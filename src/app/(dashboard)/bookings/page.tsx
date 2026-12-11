@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { ListingLink } from "@/components/listing-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { completeBooking, submitReview, touristCancelBooking } from "@/actions/booking";
@@ -45,7 +46,7 @@ export default async function BookingsPage({ searchParams }: Props) {
     include: {
       package: { select: { name: true } },
       review: true,
-      listing: { select: { title: true, slug: true, photos: true, vendor: { select: { displayName: true, phone: true } } } },
+      listing: { select: { title: true, slug: true, status: true, photos: true, vendor: { select: { displayName: true, phone: true } } } },
     },
   });
   const today = todayInPakistan();
@@ -78,13 +79,13 @@ export default async function BookingsPage({ searchParams }: Props) {
           return (
             <li key={booking.id} className={`${panelClass} overflow-hidden`}>
               <div className="flex flex-col gap-4 p-5 sm:flex-row">
-                <Link href={`/listing/${booking.listing.slug}`} className="relative h-40 flex-none overflow-hidden rounded-lg bg-slate-100 sm:h-28 sm:w-40">
+                <ListingLink listing={booking.listing} className="relative block h-40 flex-none overflow-hidden rounded-lg bg-slate-100 sm:h-28 sm:w-40">
                   <Photo src={booking.listing.photos[0]} alt={booking.listing.title} sizes="160px" />
-                </Link>
+                </ListingLink>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link href={`/listing/${booking.listing.slug}`} className="font-semibold text-ink hover:underline">{booking.listing.title}</Link>
+                      <ListingLink listing={booking.listing} className="font-semibold text-ink hover:underline">{booking.listing.title}</ListingLink>
                       <p className="text-sm text-slate-500">
                         {booking.listing.vendor.displayName} · {booking.package?.name ?? b.customOffer} · #{bookingRef(booking.id)}
                       </p>

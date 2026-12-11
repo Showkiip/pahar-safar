@@ -13,7 +13,8 @@ import { durationLabel, formatPrice, toDateString } from "@/lib/format";
 import { requireUser } from "@/lib/session";
 import { MessageButton } from "@/components/message-button";
 import { t } from "@/lib/strings";
-import { cityPathOf, startingPricesFor } from "@/lib/trip-request-queries";
+import { cityPathOf, placeNamesFor, startingPricesFor } from "@/lib/trip-request-queries";
+import { RequestQuestions } from "@/components/request-questions";
 import { canAcceptOffers, requestState, typicalRange } from "@/lib/trip-requests";
 
 export const metadata: Metadata = { title: t.requests.yourRequest, robots: { index: false } };
@@ -38,6 +39,7 @@ export default async function TripRequestPage({ params }: Props) {
           listing: { select: { title: true, slug: true, ratingAvg: true, reviewCount: true, status: true } },
         },
       },
+      questions: { orderBy: { createdAt: "asc" } },
     },
   });
   if (!request) notFound();
@@ -52,14 +54,15 @@ export default async function TripRequestPage({ params }: Props) {
   const units = isActiveCategory(request.category.key)
     ? billableUnits(request.category.key, toDateString(request.startDate), toDateString(request.endDate))
     : 0;
-  const range = typicalRange(await startingPricesFor(request.categoryId, cityPath), units);
+  const [prices, placeNames] = await Promise.all([startingPricesFor(request.categoryId, cityPath), placeNamesFor([request])]);
+  const range = typicalRange(prices, units);
 
   return (
     <PageBody width="max-w-4xl">
       <PageHeader back={{ href: "/requests", label: r.backToList }} title={r.yourRequest} />
 
       <section className={`${cardClass} mb-5`}>
-        <TripRequestSummary request={request} state={state} now={now} />
+        <TripRequestSummary request={request} state={state} now={now} placeNames={placeNames} />
         {range && <p className="mt-2 text-xs text-muted">{r.typical(formatPrice(range.low), formatPrice(range.high))}</p>}
         {request.status === "OPEN" && (
           <div className="mt-3 border-t border-line pt-3">
@@ -76,6 +79,8 @@ export default async function TripRequestPage({ params }: Props) {
         </div>
       )}
 
+      <RequestQuestions questions={request.questions} viewer={{ as: "tourist" }} requestId={request.id} canAsk={false} />
+
       <h2 className="mt-8 text-lg font-semibold">
         {r.offersTitle} ({offers.length})
       </h2>
@@ -90,7 +95,7 @@ export default async function TripRequestPage({ params }: Props) {
                 <p className="font-semibold">{offer.vendor.displayName}</p>
                 <p className="mt-0.5 text-xs text-muted">
                   {t.levels[offer.vendor.level]}
-                  {offer.listing.reviewCount > 0 &&
+                  {offer.listing.status !== "CUSTOM" && offer.listing.reviewCount > 0 &&
                     ` · ★ ${offer.listing.ratingAvg.toFixed(1)} (${t.listing.reviewCount(offer.listing.reviewCount)})`}
                   {offer.vendor.avgResponseMins !== null && ` · ${r.respondsIn(durationLabel(offer.vendor.avgResponseMins))}`}
                 </p>
@@ -101,14 +106,26 @@ export default async function TripRequestPage({ params }: Props) {
               </div>
             </div>
             <p className="mt-2 text-sm">
-              {r.forListing}:{" "}
-              <Link href={`/listing/${offer.listing.slug}`} className="text-accent hover:underline">
-                {offer.listing.title}
-              </Link>
+              {offer.listing.status === "CUSTOM" ? (
+                <span className="text-muted">{r.customOffer}</span>
+              ) : (
+                <>
+                  {r.forListing}:{" "}
+                  <Link href={`/listing/${offer.listing.slug}`} className="text-accent hover:underline">
+                    {offer.listing.title}
+                  </Link>
+                </>
+              )}
             </p>
             <p className="mt-2 whitespace-pre-line rounded bg-gray-50 p-2 text-sm">{offer.note}</p>
+            {offer.itinerary && (
+              <details className="mt-2 rounded border border-slate-200 p-3 text-sm" open={offers.length <= 2}>
+                <summary className="font-semibold">{r.itineraryLabel}</summary>
+                <p className="mt-2 whitespace-pre-line leading-6">{offer.itinerary}</p>
+              </details>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
-              {acceptable && offer.status === "ACTIVE" && offer.listing.status === "LIVE" && (
+              {acceptable && offer.status === "ACTIVE" && (offer.listing.status === "LIVE" || offer.listing.status === "CUSTOM") && (
                 <ActionButton action={acceptOffer.bind(null, offer.id)} variant="primary">{r.accept}</ActionButton>
               )}
               {(offer.status === "ACTIVE" || offer.status === "ACCEPTED") && <MessageButton kind="OFFER" refId={offer.id} />}

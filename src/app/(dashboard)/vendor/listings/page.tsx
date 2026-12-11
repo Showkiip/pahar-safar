@@ -26,7 +26,7 @@ export default async function VendorListingsPage({ searchParams }: Props) {
   const q = (sp.q ?? "").trim().slice(0, 80);
   const v = t.vendor;
   const listings = await prisma.listing.findMany({
-    where: { vendorId: vendor.id, ...(q && { title: { contains: q } }) },
+    where: { vendorId: vendor.id, status: { not: "CUSTOM" }, ...(q && { title: { contains: q } }) },
     orderBy: { updatedAt: "desc" },
     include: { bookings: { select: { status: true } } },
   });

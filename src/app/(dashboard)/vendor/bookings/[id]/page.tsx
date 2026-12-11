@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ListingLink } from "@/components/listing-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/admin-icons";
@@ -26,7 +27,7 @@ export default async function VendorBookingPage({ params }: Props) {
     include: {
       tourist: { select: { name: true } },
       package: { select: { name: true } },
-      listing: { select: { title: true, slug: true } },
+      listing: { select: { title: true, slug: true, status: true } },
     },
   });
   if (!booking) notFound();
@@ -54,7 +55,7 @@ export default async function VendorBookingPage({ params }: Props) {
           <Panel title={v.tripTitle}>
             <DefList
               items={[
-                [v.colTrip, <Link key="l" href={`/listing/${booking.listing.slug}`} className="text-accent hover:underline">{booking.listing.title}</Link>],
+                [v.colTrip, <ListingLink key="l" listing={booking.listing} className="text-accent hover:underline">{booking.listing.title}</ListingLink>],
                 [v.package, booking.package?.name ?? b.customOffer],
                 [v.colDates, `${formatDate(booking.startDate)} – ${formatDate(booking.endDate)}`],
                 [b.people, b.people_n(booking.people)],

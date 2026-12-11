@@ -71,10 +71,22 @@ enum CategoryKey {
   ACTIVITY
 }
 
+// CUSTOM is a hidden listing, one per vendor, that holds offers sent without one of
+// their own listings (complete tours, or a vendor with no listing in that city yet).
+// It never appears in search, the listing pages or the listing limit.
 enum ListingStatus {
   DRAFT
   PENDING
   LIVE
+  CUSTOM
+}
+
+// The hotel standard a tourist wants on a complete tour.
+enum StayLevel {
+  BUDGET
+  STANDARD
+  COMFORT
+  LUXURY
 }
 
 enum PackageTier {
@@ -310,6 +322,7 @@ model Vendor {
   listings            Listing[]
   documents           VendorDocument[]
   offers              Offer[]
+  questions           RequestQuestion[]
   members             Membership[]       @relation("CompanyMembers")
   memberships         Membership[]       @relation("MemberOf")
 
@@ -499,9 +512,15 @@ model TripRequest {
   tourist      User              @relation(fields: [touristId], references: [id], onDelete: Cascade)
   categoryId   String
   category     Category          @relation(fields: [categoryId], references: [id])
-  // Always a CITY, so vendors anywhere in it can offer.
+  // A CITY for one service. For a complete tour (category TOUR_PACKAGE) it is the
+  // REGION, and the cities to visit are in places.
   locationId   String
   location     Location          @relation(fields: [locationId], references: [id])
+  // Complete tours only: city ids in visiting order, and the services wanted
+  // ("STAY", "TRANSPORT", "GUIDE").
+  places       Json              @default("[]")
+  services     Json              @default("[]")
+  stayLevel    StayLevel?
   startDate    DateTime          @db.Date
   endDate      DateTime          @db.Date
   people       Int
@@ -513,10 +532,28 @@ model TripRequest {
   expiresAt    DateTime
   createdAt    DateTime          @default(now())
   offers       Offer[]
+  questions    RequestQuestion[]
 
   @@index([touristId, createdAt])
   @@index([status, expiresAt])
   @@index([categoryId, locationId, status])
+}
+
+// A vendor asks the tourist something before sending a price. Every vendor who can
+// see the request sees the question and answer, without the asker's name.
+model RequestQuestion {
+  id         String      @id @default(cuid())
+  requestId  String
+  request    TripRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  vendorId   String
+  vendor     Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  question   String      @db.Text
+  answer     String?     @db.Text
+  answeredAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@index([requestId, createdAt])
+  @@index([vendorId])
 }
 
 model Offer {
@@ -531,6 +568,8 @@ model Offer {
   // Total for the whole trip.
   price     Int
   note      String      @db.Text
+  // Day-by-day plan, required on complete tours.
+  itinerary String?     @db.Text
   status    OfferStatus @default(ACTIVE)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt

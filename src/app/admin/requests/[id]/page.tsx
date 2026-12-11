@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { asIdList, placeNamesFor, requestTitle } from "@/lib/trip-request-queries";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminCloseTripRequest } from "@/actions/admin";
@@ -29,9 +30,12 @@ export default async function AdminRequestPage({ params }: Props) {
         orderBy: { price: "asc" },
         include: { vendor: { select: { id: true, displayName: true } }, listing: { select: { id: true, title: true } }, booking: { select: { id: true } } },
       },
+      questions: { orderBy: { createdAt: "asc" }, include: { vendor: { select: { displayName: true } } } },
     },
   });
   if (!request) notFound();
+  const placeNames = await placeNamesFor([request]);
+  const isTour = request.category.key === "TOUR_PACKAGE";
 
   const a = t.admin;
   const ar = a.requestAdmin;
@@ -41,7 +45,7 @@ export default async function AdminRequestPage({ params }: Props) {
   return (
     <AdminShell
       active="requests"
-      title={r.summary(t.categories[request.category.key].name, request.location.name)}
+      title={requestTitle(request)}
       back={{ href: "/admin/requests", label: a.nav.requests }}
       badge={<Badge tone={TONE.request[state]}>{r.states[state]}</Badge>}
       description={`${formatDate(request.startDate)} – ${formatDate(request.endDate)}`}
@@ -97,6 +101,25 @@ export default async function AdminRequestPage({ params }: Props) {
                       </div>
                     </div>
                     <p className="mt-2 line-clamp-3 text-slate-600">{offer.note}</p>
+                    {offer.itinerary && <p className="mt-2 whitespace-pre-line rounded bg-slate-50 p-2 text-slate-600">{offer.itinerary}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel title={`${r.questions.vendorTitle} (${request.questions.length})`} flush>
+            {request.questions.length === 0 ? (
+              <p className="px-5 py-8 text-center text-sm text-slate-500">{r.questions.none}</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {request.questions.map((item) => (
+                  <li key={item.id} className="px-5 py-4 text-sm">
+                    <p className="text-xs text-slate-500">
+                      {item.vendor.displayName} · {formatDate(item.createdAt)}
+                    </p>
+                    <p className="mt-1 whitespace-pre-line text-slate-900">{item.question}</p>
+                    <p className="mt-2 whitespace-pre-line text-slate-600">{item.answer ?? r.questions.waiting}</p>
                   </li>
                 ))}
               </ul>
@@ -108,8 +131,15 @@ export default async function AdminRequestPage({ params }: Props) {
           <Panel title={a.ui.details}>
             <DefList
               items={[
-                [a.listingAdmin.category, t.categories[request.category.key].name],
+                [a.listingAdmin.category, isTour ? r.kinds.TOUR.title : t.categories[request.category.key].name],
                 [a.listingAdmin.place, request.location.name],
+                ...(isTour
+                  ? ([
+                      [r.placesLabel, asIdList(request.places).map((id) => placeNames[id]).filter(Boolean).join(", ")],
+                      [r.includesLabel, asIdList(request.services).map((x) => r.serviceNames[x as keyof typeof r.serviceNames] ?? x).join(", ")],
+                      [r.stayLevel, request.stayLevel ? r.stayLevels[request.stayLevel] : r.stayLevelAny],
+                    ] as [string, string][])
+                  : []),
                 [a.bookingAdmin.dates, `${formatDate(request.startDate)} – ${formatDate(request.endDate)}`],
                 [a.bookingAdmin.people, request.people],
                 [ar.budget, request.budget ? formatPrice(request.budget) : null],

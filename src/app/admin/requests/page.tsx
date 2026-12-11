@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { requestTitle } from "@/lib/trip-request-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { adminCloseTripRequest } from "@/actions/admin";
@@ -85,7 +86,7 @@ export default async function AdminRequestsPage({ searchParams }: Props) {
             <Tr key={request.id}>
               <Td>
                 <Link href={`/admin/requests/${request.id}`} className="block max-w-xs truncate font-medium text-slate-900 hover:text-accent hover:underline">
-                  {r.summary(t.categories[request.category.key].name, request.location.name)}
+                  {requestTitle(request)}
                 </Link>
                 <p className="max-w-xs truncate text-xs text-slate-500" title={request.note}>
                   {request.note}

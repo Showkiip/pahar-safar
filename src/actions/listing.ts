@@ -56,7 +56,7 @@ const EXTRA_NAME = /^[\p{L}\p{N} ,.&'()\/-]{3,40}$/u;
 
 async function ownedListing(id: string, vendorId: string) {
   const listing = await prisma.listing.findUnique({ where: { id }, include: { category: true } });
-  if (!listing || listing.vendorId !== vendorId) notFound();
+  if (!listing || listing.vendorId !== vendorId || listing.status === "CUSTOM") notFound();
   return listing;
 }
 

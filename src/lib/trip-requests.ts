@@ -1,15 +1,55 @@
 // Rules for trip requests and vendor offers, shared by the server actions, the pages
 // and the tests. Kept free of database code so it can be tested directly.
 
+import type { CategoryKey, ProviderType } from "@prisma/client";
+
 export const MAX_OPEN_REQUESTS = 3;
 export const MAX_OFFERS_PER_REQUEST = 8;
 export const REQUEST_OPEN_HOURS = 72;
+// Complete tours take longer to plan and price, so they stay open longer.
+export const TOUR_OPEN_HOURS = 120;
 export const MAX_PEOPLE = 50;
 export const MIN_PRICE = 500;
 export const MAX_PRICE = 5_000_000;
 export const NOTE_MIN = 10;
 export const REQUEST_NOTE_MAX = 1000;
 export const OFFER_NOTE_MAX = 600;
+
+// Complete tours.
+export const TOUR_SERVICES = ["STAY", "TRANSPORT", "GUIDE"] as const;
+export type TourService = (typeof TOUR_SERVICES)[number];
+export const STAY_LEVELS = ["BUDGET", "STANDARD", "COMFORT", "LUXURY"] as const;
+export const MAX_TOUR_PLACES = 6;
+export const MAX_TOUR_DAYS = 30;
+export const ITINERARY_MIN = 30;
+export const ITINERARY_MAX = 3000;
+
+// Questions vendors ask before sending a price.
+export const QUESTION_MIN = 5;
+export const QUESTION_MAX = 300;
+export const ANSWER_MAX = 600;
+export const MAX_QUESTIONS_PER_VENDOR = 3;
+
+// Request types a vendor may answer because of what kind of business they are, even
+// without a matching listing. A vendor with a live listing in the request's city and
+// category can always answer it as well.
+const ANSWERS: Record<ProviderType, CategoryKey[]> = {
+  HOTEL: ["STAY"],
+  TRANSPORT: ["TRANSPORT"],
+  DRIVER: ["TRANSPORT"],
+  GUIDE: ["GUIDE", "TOUR_PACKAGE"],
+  TOUR_OPERATOR: ["GUIDE", "TRANSPORT", "TOUR_PACKAGE"],
+  TRAVEL_AGENCY: ["STAY", "TRANSPORT", "GUIDE", "TOUR_PACKAGE"],
+};
+
+export function requestKindsFor(providerType: ProviderType | null): CategoryKey[] {
+  return providerType ? ANSWERS[providerType] : [];
+}
+
+// Calendar days of a trip, counting both the first and the last day.
+export function tripDays(startDate: string, endDate: string) {
+  return Math.round((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000) + 1;
+}
 
 const HOUR = 3_600_000;
 // Pakistan has no daylight saving, so midnight there is always 19:00 UTC the day before.
@@ -23,8 +63,8 @@ export function tripStartsAt(startDate: Date | string): Date {
 
 // A request stops taking offers after REQUEST_OPEN_HOURS, or when the trip day starts,
 // whichever comes first, so vendors never offer on a trip that has already begun.
-export function requestExpiry(startDate: string, now: Date): Date {
-  return new Date(Math.min(now.getTime() + REQUEST_OPEN_HOURS * HOUR, tripStartsAt(startDate).getTime()));
+export function requestExpiry(startDate: string, now: Date, openHours = REQUEST_OPEN_HOURS): Date {
+  return new Date(Math.min(now.getTime() + openHours * HOUR, tripStartsAt(startDate).getTime()));
 }
 
 export function acceptsOffers(request: { status: string; expiresAt: Date }, now: Date) {

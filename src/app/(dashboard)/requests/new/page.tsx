@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
 import { PageBody, PageHeader } from "@/components/dashboard-ui";
-import { cardClass } from "@/components/ui";
-import { createTripRequest } from "@/actions/trip-request";
-import { ActionForm, SelectInput, SubmitButton, TextArea, TextInput } from "@/components/form";
+import { TripRequestForm } from "@/components/trip-request-form";
 import { KycNotice } from "@/components/kyc-notice";
 import { prisma } from "@/lib/db";
 import { todayInPakistan } from "@/lib/format";
 import { getActiveCategories } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 import { t } from "@/lib/strings";
-import { MAX_PEOPLE, NOTE_MIN, REQUEST_NOTE_MAX } from "@/lib/trip-requests";
 
 export const metadata: Metadata = { title: t.requests.newTitle, robots: { index: false } };
 
@@ -33,52 +30,12 @@ export default async function NewTripRequestPage() {
         <KycNotice user={user} />
       </div>
 
-      <ActionForm action={createTripRequest} className={`${cardClass} space-y-5 sm:p-6`}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SelectInput
-            name="categoryId"
-            label={r.category}
-            mark="required"
-            placeholder={t.wizard.select}
-            defaultValue=""
-            options={categories.map((c) => ({ value: c.id, label: t.categories[c.key].name }))}
-          />
-          <SelectInput
-            name="locationId"
-            label={r.city}
-            mark="required"
-            placeholder={t.wizard.select}
-            defaultValue=""
-            options={cities.map((c) => ({ value: c.id, label: c.name }))}
-          />
-          <TextInput name="startDate" type="date" min={tomorrow} label={r.startDate} mark="required" />
-          <TextInput name="endDate" type="date" min={tomorrow} label={r.endDate} mark="required" />
-          <TextInput name="people" label={r.people} mark="required" digitsOnly maxLength={2} defaultValue="2" hint={`1 to ${MAX_PEOPLE}`} />
-          <TextInput name="budget" label={r.budget} mark="optional" digitsOnly maxLength={9} hint={r.budgetHint} />
-        </div>
-        <TextArea
-          name="note"
-          label={r.note}
-          mark="required"
-          hint={r.noteHint}
-          placeholder={r.notePlaceholder}
-          rows={4}
-          minLength={NOTE_MIN}
-          maxLength={REQUEST_NOTE_MAX}
-          counter="charCount"
-        />
-        <TextInput
-          name="contactPhone"
-          type="tel"
-          label={r.phone}
-          mark="required"
-          hint={r.phoneHint}
-          autoComplete="tel"
-          defaultValue={user.phone ?? ""}
-          maxLength={20}
-        />
-        <SubmitButton className="w-full sm:w-auto">{r.submit}</SubmitButton>
-      </ActionForm>
+      <TripRequestForm
+        categories={categories.map((c) => ({ id: c.id, name: t.categories[c.key].name }))}
+        cities={cities}
+        phone={user.phone ?? ""}
+        tomorrow={tomorrow}
+      />
     </PageBody>
   );
 }

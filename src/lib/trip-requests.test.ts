@@ -6,6 +6,10 @@ import {
   hasContactDetails,
   parseWholeNumber,
   requestExpiry,
+  requestKindsFor,
+  TOUR_OPEN_HOURS,
+  tripDays,
+  tripStartsAt,
   requestState,
   typicalRange,
 } from "./trip-requests";
@@ -77,4 +81,25 @@ test("typical range uses the middle half of prices, times the trip length", () =
   assert.deepEqual(typicalRange([10000, 12000, 15000, 20000, 40000], 2), { low: 24000, high: 40000 });
   assert.equal(typicalRange([10000], 2), null);
   assert.equal(typicalRange([10000, 12000], 0), null);
+});
+
+test("vendors answer the request types that fit their business", () => {
+  assert.deepEqual(requestKindsFor("HOTEL"), ["STAY"]);
+  assert.ok(requestKindsFor("TOUR_OPERATOR").includes("TOUR_PACKAGE"));
+  assert.ok(requestKindsFor("GUIDE").includes("TOUR_PACKAGE"));
+  assert.ok(!requestKindsFor("DRIVER").includes("TOUR_PACKAGE"));
+  assert.ok(!requestKindsFor("HOTEL").includes("TOUR_PACKAGE"));
+  assert.deepEqual(requestKindsFor(null), []);
+});
+
+test("tripDays counts the first and last day", () => {
+  assert.equal(tripDays("2027-06-01", "2027-06-01"), 1);
+  assert.equal(tripDays("2027-06-01", "2027-06-06"), 6);
+  assert.equal(tripDays("2027-06-06", "2027-06-01"), -4);
+});
+
+test("complete tours stay open longer but never past the start of the trip", () => {
+  const now = new Date("2027-01-01T06:00:00Z");
+  assert.equal(requestExpiry("2027-02-01", now, TOUR_OPEN_HOURS).getTime(), now.getTime() + TOUR_OPEN_HOURS * 3_600_000);
+  assert.equal(requestExpiry("2027-01-03", now, TOUR_OPEN_HOURS).getTime(), tripStartsAt("2027-01-03").getTime());
 });

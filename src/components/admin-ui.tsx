@@ -72,7 +72,7 @@ export function Badge({ tone = "gray", children }: { tone?: Tone; children: Reac
 // Status colours, so the same state looks the same on every page.
 export const TONE = {
   verification: { UNSUBMITTED: "gray", PENDING: "amber", APPROVED: "green", REJECTED: "red" },
-  listing: { DRAFT: "gray", PENDING: "amber", LIVE: "green" },
+  listing: { DRAFT: "gray", PENDING: "amber", LIVE: "green", CUSTOM: "gray" },
   booking: { REQUESTED: "amber", CONFIRMED: "blue", COMPLETED: "green", CANCELLED: "red" },
   request: { OPEN: "blue", EXPIRED: "gray", BOOKED: "green", CLOSED: "gray" },
   offer: { ACTIVE: "blue", ACCEPTED: "green", DECLINED: "gray", WITHDRAWN: "gray" },

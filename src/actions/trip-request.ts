@@ -12,21 +12,41 @@ import { notify } from "@/lib/notifications";
 import { getActiveCategories } from "@/lib/queries";
 import { requireUser, requireVendor } from "@/lib/session";
 import { t } from "@/lib/strings";
-import { cityPathOf, listingsForRequest, tripLabel } from "@/lib/trip-request-queries";
+import { rateLimit } from "@/lib/rate-limit";
+import {
+  cityPathOf,
+  customListingFor,
+  listingsForRequest,
+  requestsForVendor,
+  tripLabel,
+  vendorUsersForRequest,
+} from "@/lib/trip-request-queries";
 import {
   acceptsOffers,
+  ANSWER_MAX,
   canAcceptOffers,
   hasContactDetails,
+  ITINERARY_MAX,
+  ITINERARY_MIN,
   MAX_OFFERS_PER_REQUEST,
   MAX_OPEN_REQUESTS,
   MAX_PEOPLE,
   MAX_PRICE,
+  MAX_QUESTIONS_PER_VENDOR,
+  MAX_TOUR_DAYS,
+  MAX_TOUR_PLACES,
   MIN_PRICE,
   NOTE_MIN,
   OFFER_NOTE_MAX,
   parseWholeNumber,
+  QUESTION_MAX,
+  QUESTION_MIN,
   REQUEST_NOTE_MAX,
   requestExpiry,
+  STAY_LEVELS,
+  TOUR_OPEN_HOURS,
+  TOUR_SERVICES,
+  tripDays,
 } from "@/lib/trip-requests";
 
 const e = t.requests.errors;
@@ -50,20 +70,58 @@ export async function createTripRequest(_: FormState, fd: FormData): Promise<For
   if (!user.emailVerifiedAt) return { error: t.auth.verifyNeeded };
   if (!canTransact(kycState(user.kyc))) return { error: t.kyc.needed };
   const fieldErrors: Record<string, string> = {};
+  const kind = fd.get("kind");
+  if (kind !== "SERVICE" && kind !== "TOUR") return { fieldErrors: { kind: e.kind } };
+  const isTour = kind === "TOUR";
 
-  const categories = await getActiveCategories();
-  const category = categories.find((c) => c.id === fd.get("categoryId"));
-  if (!category || !isActiveCategory(category.key)) fieldErrors.categoryId = e.category;
+  // One service: a category and a city. Complete tour: the tour category, the
+  // region of the first place, and the places and services in their own fields.
+  let category: { id: string; key: import("@prisma/client").CategoryKey } | null = null;
+  let locationId: string | null = null;
+  let cityPath: string | null = null;
+  let places: string[] = [];
+  let services: string[] = [];
+  let stayLevel: (typeof STAY_LEVELS)[number] | null = null;
 
-  const city = await prisma.location.findFirst({ where: { id: String(fd.get("locationId") ?? ""), type: "CITY" } });
-  if (!city) fieldErrors.locationId = e.city;
+  if (isTour) {
+    category = await prisma.category.findUnique({ where: { key: "TOUR_PACKAGE" }, select: { id: true, key: true } });
+    const chosen = [...new Set(fd.getAll("places").map(String))];
+    const cities = chosen.length
+      ? await prisma.location.findMany({ where: { id: { in: chosen }, type: "CITY" }, select: { id: true, parentId: true } })
+      : [];
+    if (!chosen.length || chosen.length > MAX_TOUR_PLACES || cities.length !== chosen.length) fieldErrors.places = e.places(MAX_TOUR_PLACES);
+    else {
+      places = chosen;
+      locationId = cities.find((c) => c.id === chosen[0])?.parentId ?? null;
+    }
+    services = [...new Set(fd.getAll("services").map(String))].filter((x) => (TOUR_SERVICES as readonly string[]).includes(x));
+    if (!services.length) fieldErrors.services = e.tourServices;
+    const level = String(fd.get("stayLevel") ?? "");
+    if (level && !(STAY_LEVELS as readonly string[]).includes(level)) fieldErrors.stayLevel = e.stayLevel;
+    else stayLevel = (level || null) as typeof stayLevel;
+  } else {
+    const categories = await getActiveCategories();
+    const found = categories.find((c) => c.id === fd.get("categoryId"));
+    if (!found || !isActiveCategory(found.key)) fieldErrors.categoryId = e.category;
+    else category = found;
+    const city = await prisma.location.findFirst({ where: { id: String(fd.get("locationId") ?? ""), type: "CITY" } });
+    if (!city) fieldErrors.locationId = e.city;
+    else {
+      locationId = city.id;
+      cityPath = city.path;
+    }
+  }
 
   const startDate = parseDateInput(fd.get("startDate"));
   const endDate = parseDateInput(fd.get("endDate"));
   if (!startDate) fieldErrors.startDate = e.startInvalid;
   else if (startDate <= todayInPakistan()) fieldErrors.startDate = e.startTooSoon;
   if (!endDate) fieldErrors.endDate = e.endInvalid;
-  if (startDate && endDate && category && isActiveCategory(category.key)) {
+  if (startDate && endDate && isTour) {
+    const days = tripDays(startDate, endDate);
+    if (days < 1) fieldErrors.endDate = e.endOnOrAfterStart;
+    else if (days > MAX_TOUR_DAYS) fieldErrors.endDate = e.tourTooLong(MAX_TOUR_DAYS);
+  } else if (startDate && endDate && category && isActiveCategory(category.key)) {
     const units = billableUnits(category.key, startDate, endDate);
     if (units < 1) fieldErrors.endDate = category.key === "STAY" ? e.endBeforeStart : e.endOnOrAfterStart;
     else if (units > 60) fieldErrors.endDate = e.tooLong;
@@ -82,7 +140,7 @@ export async function createTripRequest(_: FormState, fd: FormData): Promise<For
   const contactPhone = normalizePhone(String(fd.get("contactPhone") ?? ""));
   if (!contactPhone) fieldErrors.contactPhone = t.wizard.errors.phone;
 
-  if (Object.keys(fieldErrors).length || !category || !city || !startDate || !endDate || !people || !contactPhone) {
+  if (Object.keys(fieldErrors).length || !category || !locationId || !startDate || !endDate || !people || !contactPhone) {
     return { fieldErrors };
   }
 
@@ -94,28 +152,38 @@ export async function createTripRequest(_: FormState, fd: FormData): Promise<For
     data: {
       touristId: user.id,
       categoryId: category.id,
-      locationId: city.id,
+      locationId,
+      places,
+      services,
+      stayLevel,
       startDate: new Date(`${startDate}T00:00:00Z`),
       endDate: new Date(`${endDate}T00:00:00Z`),
       people,
       budget,
       note,
       contactPhone,
-      expiresAt: requestExpiry(startDate, now),
+      expiresAt: requestExpiry(startDate, now, isTour ? TOUR_OPEN_HOURS : undefined),
     },
     include: { category: true, location: true },
   });
 
-  const listings = await prisma.listing.findMany({
-    where: listingsForRequest(category.id, city.path),
-    select: { vendor: { select: { userId: true } } },
-  });
-  const vendorUserIds = new Set(listings.map((l) => l.vendor.userId).filter((id) => id !== user.id));
+  const vendorUserIds = await vendorUsersForRequest({ categoryId: category.id, categoryKey: category.key, cityPath });
+  vendorUserIds.delete(user.id);
   const trip = tripLabel(request);
   await Promise.all([...vendorUserIds].map((id) => notify(id, "tripRequestNew", { trip }, `/vendor/requests/${request.id}`)));
 
   revalidatePath("/", "layout");
   redirect(`/requests/${request.id}`);
+}
+
+// The request if this vendor may see it: it fits their business or one of their
+// listings, or they already offered on it.
+async function visibleRequest(vendor: Parameters<typeof requestsForVendor>[0] & { verificationStatus: string }, requestId: string) {
+  const match = vendor.verificationStatus === "APPROVED" ? await requestsForVendor(vendor) : null;
+  return prisma.tripRequest.findFirst({
+    where: { id: requestId, OR: [{ offers: { some: { vendorId: vendor.id } } }, ...(match ? [match] : [])] },
+    include: { category: true, location: true },
+  });
 }
 
 export async function closeTripRequest(id: string): Promise<FormState> {
@@ -153,7 +221,9 @@ export async function acceptOffer(offerId: string): Promise<FormState> {
     },
   });
   if (!offer || offer.request.touristId !== user.id) return { error: e.stale };
-  if (offer.listing.status !== "LIVE" || offer.vendor.verificationStatus !== "APPROVED") return { error: e.listingGone };
+  // A custom offer has no public listing; a linked listing must still be live.
+  const bookable = offer.listing.status === "LIVE" || offer.listing.status === "CUSTOM";
+  if (!bookable || offer.vendor.verificationStatus !== "APPROVED") return { error: e.listingGone };
   const { request } = offer;
 
   const result = await prisma.$transaction(async (tx) => {
@@ -206,26 +276,35 @@ export async function sendOffer(requestId: string, _: FormState, fd: FormData): 
   const vendor = await requireVendor(`/vendor/requests/${requestId}`);
   if (vendor.verificationStatus !== "APPROVED") return { error: e.notApproved };
 
-  const request = await prisma.tripRequest.findUnique({
-    where: { id: requestId },
-    include: { category: true, location: true },
-  });
+  const request = await visibleRequest(vendor, requestId);
   if (!request || !acceptsOffers(request, new Date())) return { error: e.notOpen };
   if (request.touristId === vendor.userId) return { error: e.own };
+  const isTour = request.category.key === "TOUR_PACKAGE";
 
   const fieldErrors: Record<string, string> = {};
-  const cityPath = cityPathOf(request.location.path) ?? request.location.path;
-  const listing = await prisma.listing.findFirst({
-    where: { id: String(fd.get("listingId") ?? ""), vendorId: vendor.id, ...listingsForRequest(request.categoryId, cityPath) },
-    select: { id: true },
-  });
-  if (!listing) fieldErrors.listingId = e.listing;
+  // A listing can be linked on one-service requests; otherwise the offer is custom.
+  const listingId = isTour ? "" : String(fd.get("listingId") ?? "");
+  let linked: { id: string } | null = null;
+  if (listingId) {
+    const cityPath = cityPathOf(request.location.path) ?? request.location.path;
+    linked = await prisma.listing.findFirst({
+      where: { id: listingId, vendorId: vendor.id, ...listingsForRequest(request.categoryId, cityPath) },
+      select: { id: true },
+    });
+    if (!linked) fieldErrors.listingId = e.listing;
+  }
 
   const price = parseWholeNumber(fd.get("price"));
   if (price === null || price < MIN_PRICE || price > MAX_PRICE) fieldErrors.price = priceRange();
 
   const note = readNote(fd, OFFER_NOTE_MAX, fieldErrors);
-  if (Object.keys(fieldErrors).length || !listing || price === null) return { fieldErrors };
+  let itinerary: string | null = null;
+  if (isTour) {
+    itinerary = String(fd.get("itinerary") ?? "").trim();
+    if (itinerary.length < ITINERARY_MIN || itinerary.length > ITINERARY_MAX) fieldErrors.itinerary = e.itinerary(ITINERARY_MIN, ITINERARY_MAX);
+    else if (hasContactDetails(itinerary)) fieldErrors.itinerary = e.contact;
+  }
+  if (Object.keys(fieldErrors).length || price === null) return { fieldErrors };
 
   const outcome = await prisma.$transaction(async (tx) => {
     await lockRequest(tx, requestId);
@@ -241,7 +320,8 @@ export async function sendOffer(requestId: string, _: FormState, fd: FormData): 
       if (active >= MAX_OFFERS_PER_REQUEST) return { error: e.full };
     }
 
-    const data = { listingId: listing.id, price, note, status: "ACTIVE" as const };
+    const offerListing = linked?.id ?? (await customListingFor(tx, vendor, request.locationId));
+    const data = { listingId: offerListing, price, note, itinerary, status: "ACTIVE" as const };
     if (existing) await tx.offer.update({ where: { id: existing.id }, data });
     else await tx.offer.create({ data: { ...data, requestId, vendorId: vendor.id } });
     return { updated: !takesSlot };
@@ -255,6 +335,45 @@ export async function sendOffer(requestId: string, _: FormState, fd: FormData): 
     `/requests/${requestId}`,
     request.contactPhone,
   );
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function askQuestion(requestId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const vendor = await requireVendor(`/vendor/requests/${requestId}`);
+  if (vendor.verificationStatus !== "APPROVED") return { error: e.notApproved };
+  const request = await visibleRequest(vendor, requestId);
+  if (!request) return { error: e.notVisible };
+  if (!acceptsOffers(request, new Date())) return { error: e.questionsClosed };
+  if (!(await rateLimit(`question:${vendor.id}`, 10, 3600))) return { error: t.auth.errors.tooMany };
+
+  const question = String(fd.get("question") ?? "").trim();
+  if (question.length < QUESTION_MIN || question.length > QUESTION_MAX) return { fieldErrors: { question: e.question(QUESTION_MIN, QUESTION_MAX) } };
+  if (hasContactDetails(question)) return { fieldErrors: { question: e.contact } };
+
+  const asked = await prisma.requestQuestion.count({ where: { requestId, vendorId: vendor.id } });
+  if (asked >= MAX_QUESTIONS_PER_VENDOR) return { error: e.questionLimit(MAX_QUESTIONS_PER_VENDOR) };
+
+  await prisma.requestQuestion.create({ data: { requestId, vendorId: vendor.id, question } });
+  await notify(request.touristId, "requestQuestion", { trip: tripLabel(request) }, `/requests/${requestId}#questions`);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function answerQuestion(questionId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser("/requests");
+  const question = await prisma.requestQuestion.findFirst({
+    where: { id: questionId, request: { touristId: user.id } },
+    include: { request: { include: { category: true, location: true } }, vendor: { select: { userId: true } } },
+  });
+  if (!question) return { error: e.stale };
+
+  const answer = String(fd.get("answer") ?? "").trim();
+  if (!answer || answer.length > ANSWER_MAX) return { fieldErrors: { answer: e.answer(ANSWER_MAX) } };
+  if (hasContactDetails(answer)) return { fieldErrors: { answer: e.contact } };
+
+  await prisma.requestQuestion.update({ where: { id: questionId }, data: { answer, answeredAt: new Date() } });
+  await notify(question.vendor.userId, "questionAnswered", { trip: tripLabel(question.request) }, `/vendor/requests/${question.requestId}#questions`);
   revalidatePath("/", "layout");
   return {};
 }

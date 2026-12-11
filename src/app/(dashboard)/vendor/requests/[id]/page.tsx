@@ -12,8 +12,9 @@ import { formatPrice, toDateString } from "@/lib/format";
 import { requireVendor } from "@/lib/session";
 import { MessageButton } from "@/components/message-button";
 import { t } from "@/lib/strings";
-import { cityPathOf, listingsForRequest, requestsForVendor, startingPricesFor } from "@/lib/trip-request-queries";
-import { acceptsOffers, NOTE_MIN, OFFER_NOTE_MAX, requestState, typicalRange } from "@/lib/trip-requests";
+import { cityPathOf, listingsForRequest, placeNamesFor, requestsForVendor, requestTitle, startingPricesFor } from "@/lib/trip-request-queries";
+import { acceptsOffers, ITINERARY_MAX, ITINERARY_MIN, NOTE_MIN, OFFER_NOTE_MAX, requestState, typicalRange } from "@/lib/trip-requests";
+import { RequestQuestions } from "@/components/request-questions";
 
 export const metadata: Metadata = { title: t.vendor.tabRequests, robots: { index: false } };
 
@@ -23,8 +24,8 @@ export default async function VendorRequestPage({ params }: Props) {
   const { id } = await params;
   const vendor = await requireVendor(`/vendor/requests/${id}`);
 
-  // A vendor sees a request only if it matches one of their live listings, or they
-  // already offered on it. The tourist's name and phone stay hidden.
+  // A vendor sees a request if it fits their kind of business or one of their live
+  // listings, or they already offered on it. The tourist's name and phone stay hidden.
   const match = vendor.verificationStatus === "APPROVED" ? await requestsForVendor(vendor) : null;
   const visible = [{ offers: { some: { vendorId: vendor.id } } }, ...(match ? [match] : [])];
   const request = await prisma.tripRequest.findFirst({
@@ -32,7 +33,8 @@ export default async function VendorRequestPage({ params }: Props) {
     include: {
       category: { select: { key: true } },
       location: { select: { name: true, path: true } },
-      offers: { where: { vendorId: vendor.id } },
+      offers: { where: { vendorId: vendor.id }, include: { listing: { select: { status: true } } } },
+      questions: { orderBy: { createdAt: "asc" } },
     },
   });
   if (!request) notFound();
@@ -44,26 +46,31 @@ export default async function VendorRequestPage({ params }: Props) {
   const mine = request.offers[0] ?? null;
   const cityPath = cityPathOf(request.location.path) ?? request.location.path;
 
-  const [listings, prices] = await Promise.all([
+  const isTour = request.category.key === "TOUR_PACKAGE";
+  const [listings, prices, placeNames] = await Promise.all([
     prisma.listing.findMany({
       where: { vendorId: vendor.id, ...listingsForRequest(request.categoryId, cityPath) },
       orderBy: { title: "asc" },
       select: { id: true, title: true },
     }),
     startingPricesFor(request.categoryId, cityPath),
+    placeNamesFor([request]),
   ]);
   const units = isActiveCategory(request.category.key)
     ? billableUnits(request.category.key, toDateString(request.startDate), toDateString(request.endDate))
     : 0;
   const range = typicalRange(prices, units);
-  const canOffer = acceptsOffers(request, now) && listings.length > 0 && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN");
+  const approved = vendor.verificationStatus === "APPROVED";
+  const open = acceptsOffers(request, now);
+  const canOffer = approved && open && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN");
+  const mineListing = mine && mine.listing.status !== "CUSTOM" ? mine.listingId : "";
 
   return (
     <PageBody width="max-w-4xl">
-      <PageHeader back={{ href: "/vendor/requests", label: t.vendor.tabRequests }} title={r.summary(t.categories[request.category.key].name, request.location.name)} />
+      <PageHeader back={{ href: "/vendor/requests", label: t.vendor.tabRequests }} title={requestTitle(request)} />
 
       <section className={`${cardClass} mb-5`}>
-        <TripRequestSummary request={request} state={state} now={now} />
+        <TripRequestSummary request={request} state={state} now={now} placeNames={placeNames} />
         {range && <p className="mt-2 text-xs text-muted">{r.typical(formatPrice(range.low), formatPrice(range.high))}</p>}
         <p className="mt-2 text-xs text-muted">{vr.contactHidden}</p>
       </section>
@@ -76,6 +83,12 @@ export default async function VendorRequestPage({ params }: Props) {
           </div>
           <p className="mt-1 text-xl font-bold">{formatPrice(mine.price)}</p>
           <p className="mt-2 whitespace-pre-line rounded bg-gray-50 p-2 text-sm">{mine.note}</p>
+          {mine.itinerary && (
+            <details className="mt-2 rounded border border-slate-200 p-3 text-sm">
+              <summary className="font-semibold">{r.itineraryLabel}</summary>
+              <p className="mt-2 whitespace-pre-line leading-6">{mine.itinerary}</p>
+            </details>
+          )}
           {mine.status === "ACCEPTED" && (
             <p className="mt-3 text-sm text-green-800">
               {vr.won}{" "}
@@ -94,18 +107,27 @@ export default async function VendorRequestPage({ params }: Props) {
         </section>
       )}
 
+      <RequestQuestions
+        questions={request.questions}
+        viewer={{ as: "vendor", vendorId: vendor.id }}
+        requestId={request.id}
+        canAsk={approved && open && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN")}
+      />
+
       {canOffer && (
         <section className={`${cardClass} mb-5`}>
           <h2 className="mb-3 font-semibold">{mine?.status === "ACTIVE" ? vr.editTitle : vr.sendTitle}</h2>
           <ActionForm action={sendOffer.bind(null, request.id)} className="space-y-4">
-            <SelectInput
-              name="listingId"
-              label={vr.listing}
-              mark="required"
-              defaultValue={mine?.listingId ?? (listings.length === 1 ? listings[0].id : "")}
-              placeholder={listings.length === 1 ? undefined : t.wizard.select}
-              options={listings.map((l) => ({ value: l.id, label: l.title }))}
-            />
+            {!isTour && listings.length > 0 && (
+              <SelectInput
+                name="listingId"
+                label={vr.listing}
+                hint={vr.listingHint}
+                mark="optional"
+                defaultValue={mine ? mineListing : listings.length === 1 ? listings[0].id : ""}
+                options={[...listings.map((l) => ({ value: l.id, label: l.title })), { value: "", label: vr.customOption }]}
+              />
+            )}
             <TextInput
               name="price"
               label={vr.price}
@@ -126,11 +148,25 @@ export default async function VendorRequestPage({ params }: Props) {
               counter="charCount"
               defaultValue={mine?.note ?? ""}
             />
+            {isTour && (
+              <TextArea
+                name="itinerary"
+                label={vr.itinerary}
+                hint={vr.itineraryHint}
+                mark="required"
+                placeholder={vr.itineraryPlaceholder}
+                rows={8}
+                minLength={ITINERARY_MIN}
+                maxLength={ITINERARY_MAX}
+                counter="charCount"
+                defaultValue={mine?.itinerary ?? ""}
+              />
+            )}
             <SubmitButton>{mine?.status === "ACTIVE" ? vr.update : vr.send}</SubmitButton>
           </ActionForm>
         </section>
       )}
-      {!canOffer && !mine && <p className="mt-4 text-sm text-muted">{state === "OPEN" ? vr.needsListing : r.closed}</p>}
+      {!canOffer && !mine && <p className="mt-4 text-sm text-muted">{!approved ? vr.needsListing : r.closed}</p>}
     </PageBody>
   );
 }

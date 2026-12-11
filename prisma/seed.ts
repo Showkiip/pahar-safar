@@ -535,6 +535,42 @@ async function main() {
     }
   }
 
+  // A complete tour across two cities, with a question a tour company asked and the
+  // tourist's answer, so tour companies and guides have something to respond to.
+  const tourCategory = await prisma.category.findUniqueOrThrow({ where: { key: "TOUR_PACKAGE" } });
+  const region = await prisma.location.findUniqueOrThrow({ where: { path: "pakistan/gilgit-baltistan" } });
+  const tourCities = await prisma.location.findMany({ where: { path: { in: ["pakistan/gilgit-baltistan/hunza", "pakistan/gilgit-baltistan/skardu"] } } });
+  const tourStart = new Date(todayUtc + 40 * 86_400_000);
+  const tour = await prisma.tripRequest.create({
+    data: {
+      touristId: tourists[0].id,
+      categoryId: tourCategory.id,
+      locationId: region.id,
+      places: tourCities.map((c) => c.id),
+      services: ["STAY", "TRANSPORT", "GUIDE"],
+      stayLevel: "COMFORT",
+      startDate: tourStart,
+      endDate: new Date(tourStart.getTime() + 5 * 86_400_000),
+      people: 4,
+      budget: 300_000,
+      note: "Family of four with two children, by road from Islamabad. Hunza first, then Skardu. Short walks only, no hard treks.",
+      contactPhone: "+923000000001",
+      expiresAt: new Date(Date.now() + 100 * 3_600_000),
+    },
+  });
+  const tourCompany = await prisma.vendor.findFirst({ where: { providerType: "TOUR_OPERATOR", verificationStatus: "APPROVED" } });
+  if (tourCompany) {
+    await prisma.requestQuestion.create({
+      data: {
+        requestId: tour.id,
+        vendorId: tourCompany.id,
+        question: "Would you like one night in Fairy Meadows on the way to Skardu, or stay on the main road?",
+        answer: "One night in Fairy Meadows would be lovely if the walk is easy for children.",
+        answeredAt: new Date(),
+      },
+    });
+  }
+
   // One vendor and listing waiting in the admin queue.
   const pendingUser = await prisma.user.create({
     data: {

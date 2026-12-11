@@ -25,10 +25,10 @@ export default async function AdminVendorPage({ params }: Props) {
     include: {
       user: { select: { id: true, name: true, email: true, phone: true, suspendedAt: true, kyc: { select: { id: true, status: true } } } },
       documents: { where: { listingId: null }, orderBy: { createdAt: "desc" } },
-      listings: { orderBy: { updatedAt: "desc" }, take: 20, include: { category: true, location: true } },
+      listings: { where: { status: { not: "CUSTOM" } }, orderBy: { updatedAt: "desc" }, take: 20, include: { category: true, location: true } },
       members: { where: { status: "ACTIVE" }, include: { member: { select: { id: true, displayName: true } } } },
       memberships: { where: { status: "ACTIVE" }, include: { company: { select: { id: true, displayName: true } } } },
-      _count: { select: { listings: true } },
+      _count: { select: { listings: { where: { status: { not: "CUSTOM" } } } } },
     },
   });
   if (!vendor) notFound();

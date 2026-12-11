@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { placeNamesFor } from "@/lib/trip-request-queries";
 import Link from "next/link";
 import { TripRequestSummary } from "@/components/trip-request-summary";
 import { Icon } from "@/components/admin-icons";
@@ -39,6 +40,7 @@ export default async function VendorRequestsPage() {
   ]);
   const r = t.requests;
   const vr = r.vendor;
+  const placeNames = await placeNamesFor([...open, ...mine.map((o) => o.request)]);
 
   return (
     <PageBody width="max-w-5xl">
@@ -53,9 +55,9 @@ export default async function VendorRequestsPage() {
           <ul className="divide-y divide-slate-100">
             {open.map((request) => (
               <li key={request.id} className="p-5">
-                <TripRequestSummary request={request} state={requestState(request, now)} now={now} />
+                <TripRequestSummary request={request} state={requestState(request, now)} now={now} placeNames={placeNames} />
                 <Link href={`/vendor/requests/${request.id}`} className={`${btnPrimary} ${btnSmall} mt-3`}>
-                  {vr.sendTitle}
+                  {vr.openRequest}
                   <Icon name="arrow" className="h-4 w-4" />
                 </Link>
               </li>
@@ -72,7 +74,7 @@ export default async function VendorRequestsPage() {
             <ul className="divide-y divide-slate-100">
               {mine.map((offer) => (
                 <li key={offer.id} className="p-5">
-                  <TripRequestSummary request={offer.request} state={requestState(offer.request, now)} now={now} showNote={false} />
+                  <TripRequestSummary request={offer.request} state={requestState(offer.request, now)} now={now} showNote={false} placeNames={placeNames} />
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-4 py-3 text-sm">
                     <span className="flex flex-wrap items-center gap-2">
                       {vr.yourOffer}: <span className="font-semibold">{formatPrice(offer.price)}</span>

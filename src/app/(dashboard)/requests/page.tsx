@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { placeNamesFor } from "@/lib/trip-request-queries";
 import Link from "next/link";
 import { Icon } from "@/components/admin-icons";
 import { EmptyState, PageBody, PageHeader } from "@/components/dashboard-ui";
@@ -25,6 +26,7 @@ export default async function TripRequestsPage() {
   });
   const r = t.requests;
   const now = new Date();
+  const placeNames = await placeNamesFor(requests);
 
   return (
     <PageBody width="max-w-5xl">
@@ -46,7 +48,7 @@ export default async function TripRequestsPage() {
       <ul className="space-y-4">
         {requests.map((request) => (
           <li key={request.id} className={cardClass}>
-            <TripRequestSummary request={request} state={requestState(request, now)} now={now} showNote={false} />
+            <TripRequestSummary request={request} state={requestState(request, now)} now={now} showNote={false} placeNames={placeNames} />
             <div className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-4 py-3">
               <span className="text-sm font-semibold">{r.offersCount(request._count.offers)}</span>
               <Link href={`/requests/${request.id}`} className={`${btnSecondary} ${btnSmall}`}>

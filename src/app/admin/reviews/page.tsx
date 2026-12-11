@@ -37,7 +37,7 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
       orderBy: { createdAt: "desc" },
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
-      include: { author: { select: { name: true, email: true } }, listing: { select: { id: true, title: true, slug: true } } },
+      include: { author: { select: { name: true, email: true } }, listing: { select: { id: true, title: true, slug: true, status: true } } },
     }),
     prisma.review.count({ where }),
     prisma.review.groupBy({ by: ["hidden"], where: search, _count: true }),
@@ -90,7 +90,7 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
             <Td>{review.hidden ? <Badge>{a.hiddenLabel}</Badge> : <Badge tone="green">{a.reviews.visible}</Badge>}</Td>
             <Td align="right">
               <RowActions>
-                <IconLink href={`/listing/${review.listing.slug}#reviews`} icon="external" label={a.ui.openOnSite} external />
+                {review.listing.status !== "CUSTOM" && <IconLink href={`/listing/${review.listing.slug}#reviews`} icon="external" label={a.ui.openOnSite} external />}
                 <QuickAction
                   action={setReviewHidden.bind(null, review.id, !review.hidden)}
                   icon={review.hidden ? "view" : "hide"}
