@@ -173,7 +173,7 @@ export function TableToolbar({
               aria-label={t.admin.search}
               placeholder={placeholder ?? t.admin.searchPlaceholder}
               maxLength={80}
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              className="min-h-10 w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-base text-ink lg:text-sm placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
           {q && (

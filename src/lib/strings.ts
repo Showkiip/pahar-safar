@@ -397,6 +397,9 @@ const en = {
       locked: "Too many wrong passwords. For your safety, this account is locked for 15 minutes, or reset your password now.",
       suspended: "This account has been suspended. Contact support if you think this is a mistake.",
       bot: "Something went wrong with the form. Reload the page and try again.",
+      // A person whose browser filled the form in for them can send it within 2 seconds.
+      formFast: "Please check your details, then press the button again.",
+      formStale: "This page was open for a long time. Reload it and try again.",
       currentPassword: "Your current password is not correct.",
       samePassword: "Choose a password you have not used here before.",
       businessName: "Enter a name of 2 to 60 letters and numbers.",

@@ -10,7 +10,7 @@ export const btnDanger = `${btnBase} border border-red-200 bg-white text-red-700
 export const btnSmall = "min-h-8 px-3 py-1.5 text-[13px]";
 
 export const inputClass =
-  "block w-full min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-ink shadow-sm transition placeholder:text-slate-400 hover:border-slate-400 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:bg-slate-50 disabled:text-slate-500 sm:text-sm";
+  "block w-full min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-ink shadow-sm transition placeholder:text-slate-400 hover:border-slate-400 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:bg-slate-50 disabled:text-slate-500 lg:text-sm";
 export const chipClass = "whitespace-nowrap rounded-full border px-4 py-1.5 text-sm font-medium transition-colors";
 export const chipActive = "border-accent bg-accent text-white";
 export const chipIdle = "border-line bg-white text-ink hover:border-ink";

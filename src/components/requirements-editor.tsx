@@ -59,7 +59,7 @@ export function RequirementsEditor({ initial }: { initial: Requirement[] }) {
                 aria-label={w.reqType}
                 value={item.type}
                 onChange={(e) => update(item.key, { type: e.target.value as Item["type"] })}
-                className="bg-transparent text-xs font-semibold uppercase tracking-wide text-muted outline-none"
+                className="min-h-10 bg-transparent text-base font-semibold text-muted outline-none lg:text-xs lg:uppercase lg:tracking-wide"
               >
                 <option value="TEXT">{w.reqTypes.TEXT}</option>
                 <option value="CHOICE">{w.reqTypes.CHOICE}</option>
@@ -95,7 +95,7 @@ export function RequirementsEditor({ initial }: { initial: Requirement[] }) {
                 <FieldError name={`req.${index}.options`} />
               </div>
             )}
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-10 items-center gap-2 text-sm">
               <input type="checkbox" checked={item.required} onChange={(e) => update(item.key, { required: e.target.checked })} />
               {w.reqRequired}
             </label>

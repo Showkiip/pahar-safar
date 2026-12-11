@@ -23,7 +23,7 @@ function Control({ def, value }: { def: FieldDef; value: unknown }) {
     return (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {(def.options ?? []).map((o) => (
-          <label key={o} className="flex items-center gap-2.5 text-sm">
+          <label key={o} className="flex min-h-10 items-center gap-2.5 text-sm">
             <input
               type={isMulti ? "checkbox" : "radio"}
               name={name}
@@ -39,7 +39,7 @@ function Control({ def, value }: { def: FieldDef; value: unknown }) {
   }
   if (def.type === "checkbox") {
     return (
-      <label className="flex items-center gap-2.5 text-sm">
+      <label className="flex min-h-10 items-center gap-2.5 text-sm">
         <input type="checkbox" name={name} defaultChecked={Boolean(value)} className="h-4 w-4" />
         {t.wizard.yes}
       </label>

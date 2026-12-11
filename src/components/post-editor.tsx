@@ -136,7 +136,7 @@ export function PostEditor({
             counter="charCount"
             defaultValue={values.body}
             above={<Toolbar />}
-            className="block w-full rounded-b-md border border-line bg-white px-3 py-2.5 font-mono text-base leading-6 outline-none focus:border-accent sm:text-sm"
+            className="block w-full rounded-b-md border border-line bg-white px-3 py-2.5 font-mono text-base leading-6 outline-none focus:border-accent lg:text-sm"
           />
 
           <SelectInput name="topic" label={f.topic} mark="required" options={topics} defaultValue={values.topic} />

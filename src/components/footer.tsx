@@ -15,11 +15,11 @@ export async function Footer() {
     <footer className="border-t border-line">
       <div className={`${pageClass} py-8`}>
         <h2 className="text-sm font-semibold">{t.footer.explore}</h2>
-        <ul className="mt-3 grid grid-cols-2 gap-2 text-sm text-muted sm:grid-cols-4">
+        <ul className="mt-3 grid grid-cols-2 gap-x-4 text-sm text-muted sm:grid-cols-4">
           {cities.flatMap((city) =>
             categories.map((category) => (
               <li key={`${city.path}/${category.slug}`}>
-                <Link className="hover:underline" href={`/${city.path}/${category.slug}`}>
+                <Link className="inline-flex min-h-10 items-center hover:underline" href={`/${city.path}/${category.slug}`}>
                   {t.seo.categoryIn(t.categories[category.key].plural, city.name)}
                 </Link>
               </li>
@@ -33,11 +33,11 @@ export async function Footer() {
             </Link>{" "}
             {t.footer.tagline}
           </span>
-          <span className="flex gap-4">
-            <Link href="/blog" className="hover:underline">
+          <span className="flex gap-5">
+            <Link href="/blog" className="inline-flex min-h-10 items-center hover:underline">
               {t.nav.blog}
             </Link>
-            <Link href="/become-a-vendor" className="hover:underline">
+            <Link href="/become-a-vendor" className="inline-flex min-h-10 items-center hover:underline">
               {t.nav.becomeVendor}
             </Link>
           </span>

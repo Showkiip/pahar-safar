@@ -8,7 +8,7 @@ import { FieldError, Mark, stripNonDigits } from "./form";
 
 const w = t.wizard;
 const MAX_CUSTOM = 3;
-const smallInput = "rounded-md border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm outline-none focus:border-accent";
+const smallInput = "rounded-md border border-gray-300 bg-white px-3 py-2 text-base lg:text-sm outline-none focus:border-accent";
 
 type Row = { key: string; label?: string; custom: boolean; on: boolean; price: string; charge: Extra["charge"] };
 

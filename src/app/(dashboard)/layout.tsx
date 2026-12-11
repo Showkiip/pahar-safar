@@ -86,7 +86,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
             name="q"
             type="search"
             placeholder={t.nav.searchPlaceholder}
-            className="h-9 w-64 rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm placeholder:text-slate-400 focus:border-accent focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15 lg:w-80"
+            className="h-9 w-64 rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-base lg:text-sm placeholder:text-slate-400 focus:border-accent focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15 lg:w-80"
           />
         </label>
       </form>

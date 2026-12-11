@@ -27,7 +27,7 @@ export function TagInput({ name, initial }: { name: string; initial: string[] })
         {tags.map((tag) => (
           <span key={tag} className="flex items-center gap-1.5 bg-gray-100 px-2.5 py-1.5 text-xs font-semibold uppercase text-muted">
             {tag}
-            <button type="button" aria-label={w.removeTag(tag)} onClick={() => setTags(tags.filter((x) => x !== tag))}>
+            <button type="button" aria-label={w.removeTag(tag)} onClick={() => setTags(tags.filter((x) => x !== tag))} className="-my-1.5 -mr-2 flex h-8 w-8 items-center justify-center text-base hover:text-ink">
               ×
             </button>
           </span>
@@ -39,7 +39,7 @@ export function TagInput({ name, initial }: { name: string; initial: string[] })
           disabled={full}
           placeholder={full ? "" : w.tagPlaceholder}
           maxLength={30}
-          className="min-w-40 flex-1 bg-transparent px-1 py-1 text-base outline-none sm:text-sm"
+          className="min-w-40 flex-1 bg-transparent px-1 py-1 text-base outline-none lg:text-sm"
           onChange={(event) => {
             const value = event.target.value.replace(/[^\p{L}\p{N} ,]/gu, "");
             if (!value.includes(",")) return setDraft(value);

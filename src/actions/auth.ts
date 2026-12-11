@@ -37,7 +37,9 @@ function passwordError(password: string, personal: string[]) {
 }
 
 async function guard(fd: FormData): Promise<FormState | null> {
-  return checkForm(fd, Date.now(), formSecret()) ? { error: e.bot } : null;
+  const problem = checkForm(fd, Date.now(), formSecret());
+  if (!problem) return null;
+  return { error: problem === "fast" ? e.formFast : problem === "stale" ? e.formStale : e.bot };
 }
 
 async function sendVerification(user: { id: string; email: string; name: string }) {

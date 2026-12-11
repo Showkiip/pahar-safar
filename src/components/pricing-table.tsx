@@ -15,7 +15,7 @@ export type TierValues = {
 };
 
 const w = t.wizard;
-const cellInput = "w-full bg-transparent px-3 py-3 text-base sm:text-sm outline-none focus:bg-accent-soft";
+const cellInput = "w-full bg-transparent px-3 py-3 text-base lg:text-sm outline-none focus:bg-accent-soft";
 const labelCell = "bg-gray-50 px-3 py-3 text-xs text-muted md:px-5 md:text-sm";
 
 // One set of inputs: desktop shows the tiers as columns, phones show one at a

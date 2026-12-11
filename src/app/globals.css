@@ -25,3 +25,12 @@ button,
 summary {
   cursor: pointer;
 }
+
+@layer base {
+  /* Grid cells default to min-width: auto, so one wide table or long word would
+     stretch the whole page on phones. Let them shrink; a utility like min-w-[560px]
+     still wins because utilities come after base. */
+  .grid > * {
+    min-width: 0;
+  }
+}
