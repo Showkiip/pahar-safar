@@ -218,6 +218,13 @@ const en = {
       reviewText: "Write at least 10 characters.",
     },
   },
+  mobile: {
+    signedOut: "Please sign in again.",
+    checkFields: "Please check the highlighted fields.",
+    notFound: "This request is not available any more.",
+    vendorOnly: "Only vendor accounts can do this.",
+    lockedShort: "Too many wrong passwords. This account is locked for 15 minutes. You can reset your password on the website.",
+  },
   requests: {
     title: "Trip requests",
     intro: "Describe your trip and let verified local vendors send you offers. Compare price, rating and what is included, then book the one you like.",

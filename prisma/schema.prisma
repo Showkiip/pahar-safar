@@ -215,6 +215,7 @@ model User {
   authTokens        AuthToken[]
   conversations     ConversationMember[]
   messages          Message[]
+  mobileSessions    MobileSession[]
 }
 
 // Single-use links sent by email. Only a SHA-256 hash of the token is stored, so a
@@ -230,6 +231,20 @@ model AuthToken {
   createdAt DateTime      @default(now())
 
   @@index([userId, type])
+}
+
+// A sign-in from the mobile app. The app keeps the token; only its SHA-256 hash is
+// stored. Ends at expiresAt, on sign-out, or when the password changes.
+model MobileSession {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique @db.Char(64)
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
 }
 
 // Counts attempts per key (such as "login-ip:1.2.3.4") inside a time window.

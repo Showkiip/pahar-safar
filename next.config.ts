@@ -54,6 +54,17 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/uploads/listing-files/:path*", headers: sandbox },
       { source: "/api/chat/files/:path*", headers: sandbox },
+      // The mobile app's API signs in with a token header, never cookies, so any origin
+      // may call it (the app's web preview runs on another port).
+      {
+        source: "/api/mobile/:path*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" },
+          { key: "Access-Control-Allow-Headers", value: "Authorization, Content-Type, Accept" },
+          { key: "Access-Control-Max-Age", value: "86400" },
+        ],
+      },
     ];
   },
 };
