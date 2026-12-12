@@ -45,6 +45,23 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
             {t.chat.kinds[context.kind]}
           </Link>
         </header>
+        {context.about && (
+          <Link
+            href={context.links[user.id]}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 hover:bg-slate-100 sm:px-4"
+          >
+            <span className="font-semibold text-ink">{t.chat.aboutTrip}:</span>
+            <span>{context.about.title}</span>
+            <span>{context.about.dates}</span>
+            <span>{t.chat.people(context.about.people)}</span>
+            {context.about.budget && <span>{t.chat.budget(context.about.budget)}</span>}
+            {context.about.offer && (
+              <span className="font-semibold text-ink">
+                {t.chat.offerOf(context.about.offer.price)} · {context.about.offer.status}
+              </span>
+            )}
+          </Link>
+        )}
         <ChatThread conversationId={id} initial={messages} contactAllowed={context.contactAllowed} open={context.open} />
       </section>
     </div>

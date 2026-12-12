@@ -583,8 +583,10 @@ model Offer {
   // Total for the whole trip.
   price     Int
   note      String      @db.Text
-  // Day-by-day plan, required on complete tours.
+  // Day-by-day plan, required on complete tours: typed, or a PDF, or both.
   itinerary String?     @db.Text
+  // The PDF plan in the private file area: { key, name, size }.
+  itineraryFile Json?
   status    OfferStatus @default(ACTIVE)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
@@ -645,14 +647,18 @@ model Review {
 // more than one thread for the same thing.
 enum ConversationKind {
   BOOKING
+  // Older chats about one offer. New ones use REQUEST.
   OFFER
   TEAM
+  // A traveller and one vendor about a trip request, before and after an offer.
+  // refId is "<requestId>.<vendorId>".
+  REQUEST
 }
 
 model Conversation {
   id            String               @id @default(cuid())
   kind          ConversationKind
-  // The booking, offer or membership id.
+  // The booking, offer or membership id, or "<requestId>.<vendorId>".
   refId         String
   lastMessageAt DateTime             @default(now())
   createdAt     DateTime             @default(now())

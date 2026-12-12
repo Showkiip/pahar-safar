@@ -25,13 +25,16 @@ import {
   DAILY_OFFERS,
   ITINERARY_MAX,
   offersLeftToday,
-  ITINERARY_MIN,
   NOTE_MIN,
   OFFER_NOTE_MAX,
   requestState,
   typicalRange,
 } from "@/lib/trip-requests";
 import { RequestQuestions } from "@/components/request-questions";
+import { requestChatRef } from "@/lib/chat";
+import { asStoredItinerary, itineraryPath } from "@/lib/itinerary-file";
+import { FileInput } from "@/components/photo-picker";
+import { ItineraryPdfLink } from "@/components/itinerary-pdf-link";
 import { Callout } from "@/components/admin-ui";
 import { dailyOffersMessage, offersSentToday } from "@/lib/trip-request-service";
 
@@ -87,6 +90,7 @@ export default async function VendorRequestPage({ params }: Props) {
   const left = offersLeftToday(vendor.level, sentToday);
   const dailyLimit = DAILY_OFFERS[vendor.level];
   const outOfOffers = !mine && left === 0;
+  const minePdf = mine ? asStoredItinerary(mine.itineraryFile) : null;
   const mineListing = mine && mine.listing.status !== "CUSTOM" ? mine.listingId : "";
 
   return (
@@ -113,6 +117,7 @@ export default async function VendorRequestPage({ params }: Props) {
               <p className="mt-2 whitespace-pre-line leading-6">{mine.itinerary}</p>
             </details>
           )}
+          {minePdf && <ItineraryPdfLink href={itineraryPath(mine.id)} name={minePdf.name} />}
           {mine.status === "ACCEPTED" && (
             <p className="mt-3 text-sm text-green-800">
               {vr.won}{" "}
@@ -124,7 +129,7 @@ export default async function VendorRequestPage({ params }: Props) {
           {mine.status === "DECLINED" && <p className="mt-3 text-sm text-muted">{vr.lost}</p>}
           {(mine.status === "ACTIVE" || mine.status === "ACCEPTED") && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <MessageButton kind="OFFER" refId={mine.id} />
+              <MessageButton kind="REQUEST" refId={requestChatRef(request.id, vendor.id)} />
               {mine.status === "ACTIVE" && request.status === "OPEN" && (
                 <ActionButton action={withdrawOffer.bind(null, mine.id)}>{vr.withdraw}</ActionButton>
               )}
@@ -137,8 +142,15 @@ export default async function VendorRequestPage({ params }: Props) {
         questions={request.questions}
         viewer={{ as: "vendor", vendorId: vendor.id }}
         requestId={request.id}
-        canAsk={approved && open && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN")}
+        canAsk={false}
       />
+
+      {canOffer && (!mine || mine.status === "WITHDRAWN") && (
+        <section className={`${cardClass} mb-5 flex flex-wrap items-center justify-between gap-3`}>
+          <p className="text-sm text-muted">{vr.chatHint}</p>
+          <MessageButton kind="REQUEST" refId={requestChatRef(request.id, vendor.id)} label={t.chat.messageTraveller} />
+        </section>
+      )}
 
       {canOffer && (
         <section className={`${cardClass} mb-5`}>
@@ -179,18 +191,30 @@ export default async function VendorRequestPage({ params }: Props) {
                 defaultValue={mine?.note ?? ""}
               />
               {isTour && (
-                <TextArea
-                  name="itinerary"
-                  label={vr.itinerary}
-                  hint={vr.itineraryHint}
-                  mark="required"
-                  placeholder={vr.itineraryPlaceholder}
-                  rows={8}
-                  minLength={ITINERARY_MIN}
-                  maxLength={ITINERARY_MAX}
-                  counter="charCount"
-                  defaultValue={mine?.itinerary ?? ""}
-                />
+                <>
+                  <TextArea
+                    name="itinerary"
+                    label={vr.itinerary}
+                    hint={vr.itineraryHintOrPdf}
+                    placeholder={vr.itineraryPlaceholder}
+                    rows={8}
+                    maxLength={ITINERARY_MAX}
+                    counter="charCount"
+                    defaultValue={mine?.itinerary ?? ""}
+                  />
+                  {minePdf && (
+                    <div className="flex flex-wrap items-center gap-3 rounded border border-slate-200 p-3 text-sm">
+                      <a href={itineraryPath(mine!.id)} target="_blank" rel="noopener" className="font-semibold text-accent hover:underline">
+                        {vr.pdfCurrent(minePdf.name)}
+                      </a>
+                      <label className="flex items-center gap-2 text-muted">
+                        <input type="checkbox" name="removeItineraryPdf" value="1" />
+                        {vr.pdfRemove}
+                      </label>
+                    </div>
+                  )}
+                  <FileInput name="itineraryPdf" label={minePdf ? vr.pdfReplace : vr.pdfLabel} hint={vr.pdfHint} accept="application/pdf" />
+                </>
               )}
               <SubmitButton>{mine?.status === "ACTIVE" ? vr.update : vr.send}</SubmitButton>
             </ActionForm>

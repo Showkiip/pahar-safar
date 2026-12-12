@@ -7,6 +7,10 @@ export const MESSAGE_MAX = 2000;
 export const MAX_ATTACHMENTS = 3;
 // Messages a person may send per minute, across all conversations.
 export const MESSAGES_PER_MINUTE = 30;
+// Before sending a price, a vendor may write this many messages until the traveller replies.
+export const VENDOR_MESSAGES_BEFORE_REPLY = 3;
+// New trip request chats a vendor may start per day without an offer.
+export const NEW_CHATS_PER_DAY = 20;
 // How often an open conversation checks for new messages, in milliseconds.
 export const POLL_FAST = 4000;
 export const POLL_WITH_REALTIME = 30000;
@@ -30,4 +34,10 @@ export function attachmentName(raw: string, type: string) {
   const ext = type === "application/pdf" ? "pdf" : type.split("/")[1] === "jpeg" ? "jpg" : type.split("/")[1] ?? "file";
   const base = raw.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[^\p{L}\p{N} ._()-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
   return `${base || "file"}.${ext}`;
+}
+
+// Returns why a vendor must wait for the traveller, or null when they may write.
+export function vendorMustWait(sentByVendor: number, travellerReplied: boolean, hasOffer: boolean): string | null {
+  if (hasOffer || travellerReplied) return null;
+  return sentByVendor >= VENDOR_MESSAGES_BEFORE_REPLY ? t.chat.waitForReply(VENDOR_MESSAGES_BEFORE_REPLY) : null;
 }

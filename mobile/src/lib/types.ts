@@ -49,6 +49,8 @@ export type Question = { id: string; question: string; answer: string | null; ca
 
 export type TouristOffer = {
   id: string;
+  vendorId: string;
+  canMessage: boolean;
   vendorName: string;
   level: string;
   rating: number | null;
@@ -59,6 +61,7 @@ export type TouristOffer = {
   priceLabel: string;
   note: string;
   itinerary: string | null;
+  itineraryPdf: ItineraryPdf | null;
   status: OfferStatus;
   statusLabel: string;
   canAccept: boolean;
@@ -82,6 +85,7 @@ export type VendorView = {
   listings: { id: string; title: string }[];
   canOffer: boolean;
   canAsk: boolean;
+  canMessage: boolean;
   questionsLeft: number;
   offersLeftToday: number | null;
   dailyOfferLimit: number | null;
@@ -93,6 +97,7 @@ export type VendorView = {
     priceLabel: string;
     note: string;
     itinerary: string | null;
+    itineraryPdf: ItineraryPdf | null;
     listingId: string | null;
     status: OfferStatus;
     statusLabel: string;
@@ -121,3 +126,49 @@ export type Options = {
   today: string;
   phone: string;
 };
+
+export type ChatListItem = {
+  id: string;
+  title: string;
+  subtitle: string;
+  other: string;
+  preview: string;
+  lastMessageAt: string;
+  unread: number;
+};
+
+export type ChatList = { unread: number; chats: ChatListItem[] };
+
+export type ChatMessage = {
+  id: string;
+  mine: boolean;
+  body: string;
+  attachments: { name: string; type: string }[];
+  createdAt: string;
+};
+
+export type ChatAbout = {
+  requestId: string;
+  title: string;
+  dates: string;
+  people: number;
+  budget: string | null;
+  offer: { price: string; status: string } | null;
+};
+
+export type ChatView = {
+  chat: {
+    id: string;
+    other: string;
+    title: string;
+    subtitle: string;
+    open: boolean;
+    contactAllowed: boolean;
+    maxLength: number;
+    about: ChatAbout | null;
+  };
+  messages: ChatMessage[];
+};
+
+// A vendor's PDF day-by-day plan. The url is a signed path on the website, valid for an hour.
+export type ItineraryPdf = { name: string; url: string };

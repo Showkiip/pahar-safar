@@ -1,9 +1,10 @@
 import type { ConversationKind } from "@prisma/client";
 import { prisma } from "./db";
-import { formatDate } from "./format";
+import { formatDate, formatPrice } from "./format";
 import { asChatAttachments } from "./chat-attachments";
 import { t } from "./strings";
-import { tripLabel } from "./trip-request-queries";
+import { requestsForVendor, requestTitle, tripLabel } from "./trip-request-queries";
+import { acceptsOffers, canAcceptOffers } from "./trip-requests";
 
 // Who takes part in a conversation and what it is about. Worked out from the booking,
 // offer or team link each time, so a cancelled booking or ended team link is seen at once.
@@ -21,9 +22,84 @@ export type ChatContext = {
   contactAllowed: boolean;
   // Sending stops when the team link ends; reading never does.
   open: boolean;
+  // Trip request chats: the trip, shown at the top of the conversation.
+  about?: ChatAbout;
+  // Trip request chats: whether the vendor has an offer on it and the traveller has written.
+  vendorUserId?: string;
+  vendorHasOffer?: boolean;
 };
 
+export type ChatAbout = {
+  requestId: string;
+  title: string;
+  dates: string;
+  people: number;
+  budget: string | null;
+  offer: { price: string; status: string } | null;
+};
+
+export function requestChatRef(requestId: string, vendorId: string) {
+  return `${requestId}.${vendorId}`;
+}
+
+function parseRequestRef(refId: string) {
+  const [requestId, vendorId, extra] = refId.split(".");
+  return requestId && vendorId && extra === undefined ? { requestId, vendorId } : null;
+}
+
+async function requestChatContext(refId: string): Promise<ChatContext | null> {
+  const ref = parseRequestRef(refId);
+  if (!ref) return null;
+  const [request, vendor] = await Promise.all([
+    prisma.tripRequest.findUnique({
+      where: { id: ref.requestId },
+      select: {
+        id: true,
+        status: true,
+        expiresAt: true,
+        startDate: true,
+        endDate: true,
+        people: true,
+        budget: true,
+        tourist: { select: { id: true, name: true } },
+        category: { select: { key: true } },
+        location: { select: { name: true } },
+        offers: { where: { vendorId: ref.vendorId }, select: { status: true, price: true } },
+      },
+    }),
+    prisma.vendor.findUnique({ where: { id: ref.vendorId }, select: { userId: true, displayName: true } }),
+  ]);
+  if (!request || !vendor) return null;
+  const offer = request.offers[0] ?? null;
+  const now = new Date();
+  const liveOffer = offer && (offer.status === "ACCEPTED" || (offer.status === "ACTIVE" && canAcceptOffers(request, now)));
+  const tourist = request.tourist;
+  return {
+    kind: "REQUEST",
+    refId,
+    userIds: [tourist.id, vendor.userId],
+    names: { [tourist.id]: tourist.name, [vendor.userId]: vendor.displayName },
+    title: tripLabel(request),
+    subtitle: offer && offer.status !== "WITHDRAWN" ? `${t.chat.offerOf(formatPrice(offer.price))} · ${t.requests.offerStatus[offer.status]}` : t.chat.kinds.REQUEST,
+    links: { [tourist.id]: `/requests/${request.id}`, [vendor.userId]: `/vendor/requests/${request.id}` },
+    contactAllowed: offer?.status === "ACCEPTED",
+    // Open while the request takes offers, and after that while this vendor's offer can still be booked.
+    open: acceptsOffers(request, now) || !!liveOffer,
+    about: {
+      requestId: request.id,
+      title: requestTitle(request),
+      dates: `${formatDate(request.startDate)} – ${formatDate(request.endDate)}`,
+      people: request.people,
+      budget: request.budget ? formatPrice(request.budget) : null,
+      offer: offer && offer.status !== "WITHDRAWN" ? { price: formatPrice(offer.price), status: t.requests.offerStatus[offer.status] } : null,
+    },
+    vendorUserId: vendor.userId,
+    vendorHasOffer: offer?.status === "ACTIVE" || offer?.status === "ACCEPTED",
+  };
+}
+
 export async function chatContext(kind: ConversationKind, refId: string): Promise<ChatContext | null> {
+  if (kind === "REQUEST") return requestChatContext(refId);
   if (kind === "BOOKING") {
     const b = await prisma.booking.findUnique({
       where: { id: refId },
@@ -118,6 +194,7 @@ export async function openConversation(userId: string, kind: ConversationKind, r
   if (!context || !context.userIds.includes(userId)) return null;
   if (context.userIds[0] === context.userIds[1]) return null;
   if (kind === "TEAM" && !context.open) return null;
+  if (kind === "REQUEST" && !(await mayStartRequestChat(userId, context))) return null;
 
   const conversation = await prisma.conversation.upsert({
     where: { kind_refId: { kind, refId } },
@@ -126,6 +203,26 @@ export async function openConversation(userId: string, kind: ConversationKind, r
     select: { id: true },
   });
   return conversation.id;
+}
+
+// A vendor may start a chat about a request they can see and offer on, or one they
+// already offered on. A traveller may write to a vendor who has offered or written.
+async function mayStartRequestChat(userId: string, context: ChatContext) {
+  const existing = await prisma.conversation.findUnique({ where: { kind_refId: { kind: "REQUEST", refId: context.refId } }, select: { id: true } });
+  if (existing) return true;
+  const ref = parseRequestRef(context.refId);
+  if (!ref) return false;
+  if (userId === context.userIds[0]) {
+    return (await prisma.offer.count({ where: { requestId: ref.requestId, vendorId: ref.vendorId, status: { not: "WITHDRAWN" } } })) > 0;
+  }
+  if (context.vendorHasOffer) return true;
+  const vendor = await prisma.vendor.findUnique({
+    where: { id: ref.vendorId },
+    select: { id: true, userId: true, providerType: true, verificationStatus: true },
+  });
+  if (!vendor || vendor.userId !== userId || vendor.verificationStatus !== "APPROVED" || !context.open) return false;
+  const match = await requestsForVendor(vendor);
+  return !!match && (await prisma.tripRequest.count({ where: { id: ref.requestId, status: "OPEN", ...match } })) > 0;
 }
 
 // The conversation, if this person is in it.
@@ -234,9 +331,11 @@ export async function inbox(userId: string): Promise<InboxItem[]> {
 
   const items = await Promise.all(
     memberships.map(async ({ conversation }) => {
+      const last = conversation.messages[0];
+      // A trip request chat shows up once someone has written in it.
+      if (!last && conversation.kind === "REQUEST") return null;
       const context = await chatContext(conversation.kind, conversation.refId);
       if (!context) return null;
-      const last = conversation.messages[0];
       const files = last ? asChatAttachments(last.attachments).length : 0;
       const text = last ? last.body || `${t.chat.file} (${files})` : t.chat.noMessages;
       return {

@@ -12,6 +12,9 @@ import { prisma } from "@/lib/db";
 import { durationLabel, formatPrice, toDateString } from "@/lib/format";
 import { requireUser } from "@/lib/session";
 import { MessageButton } from "@/components/message-button";
+import { requestChatRef } from "@/lib/chat";
+import { asStoredItinerary, itineraryPath } from "@/lib/itinerary-file";
+import { ItineraryPdfLink } from "@/components/itinerary-pdf-link";
 import { t } from "@/lib/strings";
 import { cityPathOf, placeNamesFor, startingPricesFor } from "@/lib/trip-request-queries";
 import { RequestQuestions } from "@/components/request-questions";
@@ -124,11 +127,14 @@ export default async function TripRequestPage({ params }: Props) {
                 <p className="mt-2 whitespace-pre-line leading-6">{offer.itinerary}</p>
               </details>
             )}
+            {asStoredItinerary(offer.itineraryFile) && (
+              <ItineraryPdfLink href={itineraryPath(offer.id)} name={asStoredItinerary(offer.itineraryFile)!.name} />
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               {acceptable && offer.status === "ACTIVE" && (offer.listing.status === "LIVE" || offer.listing.status === "CUSTOM") && (
                 <ActionButton action={acceptOffer.bind(null, offer.id)} variant="primary">{r.accept}</ActionButton>
               )}
-              {(offer.status === "ACTIVE" || offer.status === "ACCEPTED") && <MessageButton kind="OFFER" refId={offer.id} />}
+              {(offer.status === "ACTIVE" || offer.status === "ACCEPTED") && <MessageButton kind="REQUEST" refId={requestChatRef(request.id, offer.vendorId)} />}
             </div>
           </li>
         ))}

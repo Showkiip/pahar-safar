@@ -5,6 +5,7 @@ import { billableUnits, isActiveCategory } from "./categories";
 import { prisma } from "./db";
 import type { FormState } from "./form";
 import { durationLabel, formatPrice, toDateString } from "./format";
+import { asStoredItinerary, signedItineraryPath } from "./itinerary-file";
 import { linkTo } from "./mail";
 import { mobileUser } from "./mobile-session";
 import { t } from "./strings";
@@ -53,8 +54,16 @@ export function formResult(result: FormState, extra: Record<string, unknown> = {
   return ok({ ok: true, ...extra });
 }
 
-// The app sends JSON; the shared rules read FormData, as the website's forms send.
+// The app sends JSON, or a multipart form when it attaches a file; the shared rules
+// read FormData, as the website's forms send.
 export async function readForm(request: Request) {
+  if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+    try {
+      return await request.formData();
+    } catch {
+      return new FormData();
+    }
+  }
   const fd = new FormData();
   let body: unknown;
   try {
@@ -182,6 +191,12 @@ async function typicalFor(request: SummaryRow) {
   return range ? t.requests.typical(formatPrice(range.low), formatPrice(range.high)) : null;
 }
 
+// The PDF plan's name and a signed link to open it, for this person only.
+function pdfFor(offer: { id: string; itineraryFile: unknown }, userId: string) {
+  const file = asStoredItinerary(offer.itineraryFile);
+  return file ? { name: file.name, url: signedItineraryPath(offer.id, userId) } : null;
+}
+
 // The tourist's own request with every offer, or null when it is not theirs.
 export async function touristRequest(user: MobileUser, id: string) {
   const request = await prisma.tripRequest.findFirst({
@@ -215,6 +230,8 @@ export async function touristRequest(user: MobileUser, id: string) {
       const bookable = (offer.listing.status === "LIVE" || custom) && offer.vendor.verificationStatus === "APPROVED";
       return {
         id: offer.id,
+        vendorId: offer.vendorId,
+        canMessage: offer.status === "ACTIVE" || offer.status === "ACCEPTED",
         vendorName: offer.vendor.displayName,
         level: t.levels[offer.vendor.level],
         rating: !custom && offer.listing.reviewCount > 0 ? offer.listing.ratingAvg : null,
@@ -225,6 +242,7 @@ export async function touristRequest(user: MobileUser, id: string) {
         priceLabel: formatPrice(offer.price),
         note: offer.note,
         itinerary: offer.itinerary,
+        itineraryPdf: pdfFor(offer, user.id),
         status: offer.status,
         statusLabel: t.requests.offerStatus[offer.status],
         canAccept: acceptable && offer.status === "ACTIVE" && bookable,
@@ -288,7 +306,9 @@ export async function vendorRequest(user: MobileUser, id: string) {
     offersLeftToday: mine ? null : offersLeft,
     dailyOfferLimit: DAILY_OFFERS[vendor.level],
     offerBlocked: mayAct && outOfOffers ? dailyOffersMessage(vendor.level) : null,
-    canAsk: mayAct && asked < MAX_QUESTIONS_PER_VENDOR,
+    // Questions now go in the private chat; older questions still show below.
+    canAsk: false,
+    canMessage: (mayAct && !(mine && mine.status === "DECLINED")) || mine?.status === "ACTIVE" || mine?.status === "ACCEPTED",
     questionsLeft: Math.max(0, MAX_QUESTIONS_PER_VENDOR - asked),
     needsItinerary: isTour,
     myOffer: mine
@@ -298,6 +318,7 @@ export async function vendorRequest(user: MobileUser, id: string) {
           priceLabel: formatPrice(mine.price),
           note: mine.note,
           itinerary: mine.itinerary,
+          itineraryPdf: pdfFor(mine, user.id),
           listingId: mine.listing.status === "CUSTOM" ? null : mine.listingId,
           status: mine.status,
           statusLabel: t.requests.offerStatus[mine.status],

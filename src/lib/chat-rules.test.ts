@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attachmentName, checkMessage, cleanBody, MESSAGE_MAX } from "./chat-rules";
+import { attachmentName, checkMessage, cleanBody, MESSAGE_MAX, VENDOR_MESSAGES_BEFORE_REPLY, vendorMustWait } from "./chat-rules";
 import { t } from "./strings";
 
 test("an empty message needs a file", () => {
@@ -29,4 +29,12 @@ test("attachment names are safe and keep the right extension", () => {
   assert.equal(attachmentName("Hunza plan.PDF", "application/pdf"), "Hunza plan.pdf");
   assert.equal(attachmentName("<script>.png", "image/jpeg"), "script.jpg");
   assert.equal(attachmentName("", "image/webp"), "file.webp");
+});
+
+test("a vendor without an offer waits for the traveller after a few messages", () => {
+  const n = VENDOR_MESSAGES_BEFORE_REPLY;
+  assert.equal(vendorMustWait(n - 1, false, false), null);
+  assert.equal(vendorMustWait(n, false, false), t.chat.waitForReply(n));
+  assert.equal(vendorMustWait(n + 5, true, false), null);
+  assert.equal(vendorMustWait(n + 5, false, true), null);
 });

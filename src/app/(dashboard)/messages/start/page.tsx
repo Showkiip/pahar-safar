@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { openConversation } from "@/lib/chat";
 import { requireUser } from "@/lib/session";
 
-const KINDS: ConversationKind[] = ["BOOKING", "OFFER", "TEAM"];
+const KINDS: ConversationKind[] = ["BOOKING", "OFFER", "TEAM", "REQUEST"];
 
 // The "Message" buttons link here. Opens the one conversation about this booking,
 // offer or team link (starting it if needed) and goes to it. Only the two people

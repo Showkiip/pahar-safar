@@ -2,11 +2,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { ItineraryPdfButton } from "@/components/itinerary-pdf";
 import { Questions } from "@/components/questions";
 import { RequestDetails } from "@/components/request-details";
 import { colors } from "@/components/theme";
 import { Badge, Button, Card, Empty, Heading, Loading, Muted, Notice, Screen } from "@/components/ui";
 import { ApiError } from "@/lib/api";
+import { openRequestChat } from "@/lib/chat";
 import { confirm } from "@/lib/confirm";
 import { useSession } from "@/lib/session";
 import type { TouristOffer, TouristView, VendorView } from "@/lib/types";
@@ -70,7 +72,18 @@ function useAction(reload: () => void) {
       setBusy(null);
     }
   }
-  return { busy, error, run };
+  async function chat(key: string, requestId: string, vendorId?: string) {
+    setBusy(key);
+    setError("");
+    try {
+      await openRequestChat(call, requestId, vendorId);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not open the chat. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  return { busy, error, run, chat };
 }
 
 function TouristScreen({ view, posted, refreshing, refresh, reload }: Props<TouristView> & { posted: boolean }) {
@@ -129,7 +142,14 @@ function TouristScreen({ view, posted, refreshing, refresh, reload }: Props<Tour
             <Muted>Compare the offers, then tap “Book this offer” on the one you like. Lowest price is first.</Muted>
           )}
           {offers.map((offer) => (
-            <OfferCard key={offer.id} offer={offer} busy={action.busy === offer.id} onAccept={() => accept(offer)} />
+            <OfferCard
+              key={offer.id}
+              offer={offer}
+              busy={action.busy === offer.id}
+              onAccept={() => accept(offer)}
+              chatBusy={action.busy === `chat-${offer.id}`}
+              onMessage={() => action.chat(`chat-${offer.id}`, request.id, offer.vendorId)}
+            />
           ))}
         </>
       )}
@@ -141,7 +161,19 @@ function TouristScreen({ view, posted, refreshing, refresh, reload }: Props<Tour
   );
 }
 
-function OfferCard({ offer, busy, onAccept }: { offer: TouristOffer; busy: boolean; onAccept: () => void }) {
+function OfferCard({
+  offer,
+  busy,
+  onAccept,
+  chatBusy,
+  onMessage,
+}: {
+  offer: TouristOffer;
+  busy: boolean;
+  onAccept: () => void;
+  chatBusy: boolean;
+  onMessage: () => void;
+}) {
   const [showPlan, setShowPlan] = useState(false);
   const facts = [
     offer.level,
@@ -183,8 +215,19 @@ function OfferCard({ offer, busy, onAccept }: { offer: TouristOffer; busy: boole
           )}
         </View>
       )}
+      {offer.itineraryPdf && <ItineraryPdfButton pdf={offer.itineraryPdf} />}
       {offer.canAccept && (
         <Button title="Book this offer" icon="checkmark-circle" onPress={onAccept} loading={busy} style={{ marginTop: 12 }} />
+      )}
+      {offer.canMessage && (
+        <Button
+          title={`Message ${offer.vendorName}`}
+          variant="secondary"
+          icon="chatbubble-ellipses-outline"
+          onPress={onMessage}
+          loading={chatBusy}
+          style={{ marginTop: 8 }}
+        />
       )}
     </Card>
   );
@@ -225,6 +268,7 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
           </View>
           <Text style={{ fontSize: 24, fontWeight: "800", color: colors.ink, marginTop: 4 }}>{myOffer.priceLabel}</Text>
           <Text style={{ fontSize: 15, color: colors.ink, marginTop: 8, lineHeight: 22 }}>{myOffer.note}</Text>
+          {myOffer.itineraryPdf && <ItineraryPdfButton pdf={myOffer.itineraryPdf} />}
           {myOffer.status === "ACCEPTED" && (
             <View style={{ marginTop: 10 }}>
               <Notice tone="good">{"You won this trip! The booking and the traveller's phone are in Bookings on the website."}</Notice>
@@ -233,6 +277,16 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
           {myOffer.status === "DECLINED" && <Muted style={{ marginTop: 8 }}>The traveller chose another offer this time.</Muted>}
           {view.canOffer && myOffer.status === "ACTIVE" && (
             <Button title="Change my offer" variant="secondary" icon="create-outline" onPress={openOffer} style={{ marginTop: 12 }} />
+          )}
+          {view.canMessage && (
+            <Button
+              title="Message the traveller"
+              variant="secondary"
+              icon="chatbubble-ellipses-outline"
+              onPress={() => action.chat("chat", request.id)}
+              loading={action.busy === "chat"}
+              style={{ marginTop: 8 }}
+            />
           )}
           {myOffer.canWithdraw && (
             <Button
@@ -254,6 +308,22 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
             <Muted style={{ textAlign: "center" }}>{`${view.offersLeftToday} of ${view.dailyOfferLimit} new offers left today`}</Muted>
           )}
         </>
+      )}
+
+      {view.canMessage && (!myOffer || myOffer.status === "WITHDRAWN") && (
+        <Card>
+          <Text style={{ fontSize: 15, color: colors.ink, lineHeight: 21 }}>
+            Need to know more before you give a price? Ask the traveller in a private chat. Your messages mention this trip.
+          </Text>
+          <Button
+            title="Message the traveller"
+            variant="secondary"
+            icon="chatbubble-ellipses-outline"
+            onPress={() => action.chat("chat", request.id)}
+            loading={action.busy === "chat"}
+            style={{ marginTop: 10 }}
+          />
+        </Card>
       )}
 
       <Questions

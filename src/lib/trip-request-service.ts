@@ -1,4 +1,7 @@
-import type { Vendor, VendorLevel } from "@prisma/client";
+import { Prisma, type Vendor, type VendorLevel } from "@prisma/client";
+import { attachmentName } from "@/lib/chat-rules";
+import { asStoredItinerary, type StoredItinerary } from "@/lib/itinerary-file";
+import { UploadError, deletePrivateDocument, storePrivateDocument, validatePdfs } from "@/lib/storage";
 import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory } from "@/lib/categories";
 import { prisma, type Tx } from "@/lib/db";
@@ -324,12 +327,39 @@ export async function sendOfferFor(vendor: Vendor, requestId: string, fd: FormDa
 
   const note = readNote(fd, OFFER_NOTE_MAX, fieldErrors);
   let itinerary: string | null = null;
+  // Complete tours: a typed plan, a PDF plan, or both. A new PDF replaces the old one.
+  let newPdf: StoredItinerary | null = null;
+  let keptPdf: StoredItinerary | null = null;
   if (isTour) {
-    itinerary = String(fd.get("itinerary") ?? "").trim();
-    if (itinerary.length < ITINERARY_MIN || itinerary.length > ITINERARY_MAX) fieldErrors.itinerary = e.itinerary(ITINERARY_MIN, ITINERARY_MAX);
-    else if (hasContactDetails(itinerary)) fieldErrors.itinerary = e.contact;
+    const before = await prisma.offer.findUnique({
+      where: { requestId_vendorId: { requestId, vendorId: vendor.id } },
+      select: { itineraryFile: true },
+    });
+    const upload = fd.get("itineraryPdf");
+    const file = upload instanceof File && upload.size > 0 ? upload : null;
+    keptPdf = fd.get("removeItineraryPdf") === "1" ? null : asStoredItinerary(before?.itineraryFile);
+    if (file) {
+      try {
+        const [item] = await validatePdfs([file]);
+        const stored = await storePrivateDocument(item);
+        newPdf = { key: stored.storageKey, name: attachmentName(file.name, stored.contentType), size: item.buffer.length };
+      } catch (error) {
+        if (!(error instanceof UploadError)) throw error;
+        fieldErrors.itineraryPdf = error.message;
+      }
+    }
+    const hasPdf = !!(newPdf ?? keptPdf) || !!fieldErrors.itineraryPdf;
+    itinerary = String(fd.get("itinerary") ?? "").trim() || null;
+    if (!itinerary && !hasPdf) fieldErrors.itinerary = e.itineraryOrPdf(ITINERARY_MIN);
+    else if (itinerary && !hasPdf && itinerary.length < ITINERARY_MIN) fieldErrors.itinerary = e.itinerary(ITINERARY_MIN, ITINERARY_MAX);
+    else if (itinerary && itinerary.length > ITINERARY_MAX) fieldErrors.itinerary = e.itinerary(ITINERARY_MIN, ITINERARY_MAX);
+    else if (itinerary && hasContactDetails(itinerary)) fieldErrors.itinerary = e.contact;
   }
-  if (Object.keys(fieldErrors).length || price === null) return { fieldErrors };
+  if (Object.keys(fieldErrors).length || price === null) {
+    if (newPdf) await deletePrivateDocument(newPdf.key);
+    return { fieldErrors };
+  }
+  const itineraryFile = newPdf ?? keptPdf;
 
   const outcome = await prisma.$transaction(async (tx) => {
     await lockRequest(tx, requestId);
@@ -351,12 +381,24 @@ export async function sendOfferFor(vendor: Vendor, requestId: string, fd: FormDa
     }
 
     const offerListing = linked?.id ?? (await customListingFor(tx, vendor, request.locationId));
-    const data = { listingId: offerListing, price, note, itinerary, status: "ACTIVE" as const };
+    const data = {
+      listingId: offerListing,
+      price,
+      note,
+      itinerary,
+      itineraryFile: itineraryFile ?? Prisma.DbNull,
+      status: "ACTIVE" as const,
+    };
     if (existing) await tx.offer.update({ where: { id: existing.id }, data });
     else await tx.offer.create({ data: { ...data, requestId, vendorId: vendor.id } });
-    return { updated: !takesSlot };
+    return { updated: !takesSlot, previous: asStoredItinerary(existing?.itineraryFile) };
   });
-  if ("error" in outcome) return { error: outcome.error };
+  if ("error" in outcome) {
+    if (newPdf) await deletePrivateDocument(newPdf.key);
+    return { error: outcome.error };
+  }
+  // The old PDF goes once it is replaced or removed.
+  if (outcome.previous && outcome.previous.key !== itineraryFile?.key) await deletePrivateDocument(outcome.previous.key);
 
   await notify(
     request.touristId,

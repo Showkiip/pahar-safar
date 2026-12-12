@@ -4,9 +4,21 @@ import { t } from "@/lib/strings";
 import { Icon } from "./admin-icons";
 import { btnSecondary, btnSmall } from "./ui";
 
-// Opens (or starts) the one conversation about this booking, offer or team link.
+// Opens (or starts) the one conversation about this booking, trip request or team link.
 // Not prefetched, because following the link starts the conversation.
-export function MessageButton({ kind, refId, small = true, className = "" }: { kind: ConversationKind; refId: string; small?: boolean; className?: string }) {
+export function MessageButton({
+  kind,
+  refId,
+  small = true,
+  className = "",
+  label = t.chat.message,
+}: {
+  kind: ConversationKind;
+  refId: string;
+  small?: boolean;
+  className?: string;
+  label?: string;
+}) {
   return (
     <Link
       href={`/messages/start?kind=${kind}&ref=${encodeURIComponent(refId)}`}
@@ -14,7 +26,7 @@ export function MessageButton({ kind, refId, small = true, className = "" }: { k
       className={`${btnSecondary} ${small ? btnSmall : ""} ${className}`}
     >
       <Icon name="chat" className="h-4 w-4" />
-      {t.chat.message}
+      {label}
     </Link>
   );
 }
