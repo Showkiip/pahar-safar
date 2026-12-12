@@ -1,4 +1,4 @@
-import type { Vendor } from "@prisma/client";
+import type { Vendor, VendorLevel } from "@prisma/client";
 import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory } from "@/lib/categories";
 import { prisma, type Tx } from "@/lib/db";
@@ -25,8 +25,8 @@ import {
   hasContactDetails,
   ITINERARY_MAX,
   ITINERARY_MIN,
+  DAILY_OFFERS,
   MAX_OFFERS_PER_REQUEST,
-  MAX_OPEN_REQUESTS,
   MAX_PEOPLE,
   MAX_PRICE,
   MAX_QUESTIONS_PER_VENDOR,
@@ -35,10 +35,13 @@ import {
   MIN_PRICE,
   NOTE_MIN,
   OFFER_NOTE_MAX,
+  offersLeftToday,
+  pakistanDayStart,
   parseWholeNumber,
   QUESTION_MAX,
   QUESTION_MIN,
   REQUEST_NOTE_MAX,
+  requestBlock,
   requestExpiry,
   STAY_LEVELS,
   TOUR_OPEN_HOURS,
@@ -145,8 +148,8 @@ export async function createRequestFor(user: CurrentUser, fd: FormData): Promise
   }
 
   const now = new Date();
-  const open = await prisma.tripRequest.count({ where: { touristId: user.id, status: "OPEN", expiresAt: { gt: now } } });
-  if (open >= MAX_OPEN_REQUESTS) return { error: e.tooMany(MAX_OPEN_REQUESTS) };
+  const blocked = requestBlock(await requestCounts(user.id, now), user.kyc?.status);
+  if (blocked) return { error: requestBlockMessage(blocked) };
 
   const request = await prisma.tripRequest.create({
     data: {
@@ -173,6 +176,34 @@ export async function createRequestFor(user: CurrentUser, fd: FormData): Promise
   await Promise.all([...vendorUserIds].map((id) => notify(id, "tripRequestNew", { trip }, `/vendor/requests/${request.id}`)));
 
   return { id: request.id };
+}
+
+// A tourist's requests taking offers now, and those posted since midnight in Pakistan.
+export async function requestCounts(touristId: string, now: Date) {
+  const [open, today] = await Promise.all([
+    prisma.tripRequest.count({ where: { touristId, status: "OPEN", expiresAt: { gt: now } } }),
+    prisma.tripRequest.count({ where: { touristId, createdAt: { gte: pakistanDayStart(now) } } }),
+  ]);
+  return { open, today };
+}
+
+export function requestBlockMessage(block: NonNullable<ReturnType<typeof requestBlock>>) {
+  if (block.reason === "unverified") return e.tooManyUnverified;
+  if (block.reason === "daily") return e.dailyRequests(block.limit);
+  return e.tooMany(block.limit);
+}
+
+// New offers a vendor has sent since midnight in Pakistan. Changes to an offer already
+// sent are not new offers.
+export function offersSentToday(vendorId: string, now: Date, db: Tx | typeof prisma = prisma) {
+  return db.offer.count({ where: { vendorId, createdAt: { gte: pakistanDayStart(now) } } });
+}
+
+const NEXT_LEVEL: Record<VendorLevel, VendorLevel | null> = { NEW: "VERIFIED", VERIFIED: "TOP_RATED", TOP_RATED: null };
+
+export function dailyOffersMessage(level: VendorLevel) {
+  const next = NEXT_LEVEL[level];
+  return e.dailyOffers(DAILY_OFFERS[level] ?? 0, t.levels[level], next ? t.requests.vendor.nextLevelOffers(t.levels[next], DAILY_OFFERS[next]) : null);
 }
 
 // The request if this vendor may see it: it fits their business or one of their
@@ -307,6 +338,11 @@ export async function sendOfferFor(vendor: Vendor, requestId: string, fd: FormDa
 
     const existing = await tx.offer.findUnique({ where: { requestId_vendorId: { requestId, vendorId: vendor.id } } });
     if (existing && (existing.status === "ACCEPTED" || existing.status === "DECLINED")) return { error: e.alreadyDecided };
+
+    // A first offer on this request counts towards the vendor's daily limit.
+    if (!existing && offersLeftToday(vendor.level, await offersSentToday(vendor.id, new Date(), tx)) === 0) {
+      return { error: dailyOffersMessage(vendor.level) };
+    }
 
     const takesSlot = !existing || existing.status === "WITHDRAWN";
     if (takesSlot) {

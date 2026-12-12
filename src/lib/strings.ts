@@ -338,6 +338,9 @@ const en = {
       won: "The tourist accepted your offer. See it in",
       lost: "The tourist chose another offer or closed the request.",
       contactHidden: "The tourist's phone number is shared once they accept your offer.",
+      offersLeft: (n: number, limit: number) => `${n} of ${limit} new offers left today. Changing an offer you already sent does not count.`,
+      nextLevelOffers: (level: string, n: number | null) =>
+        n === null ? `${level} vendors have no daily limit.` : `${level} vendors can send ${n} a day.`,
       tourist: "Tourist",
     },
     errors: {
@@ -354,6 +357,11 @@ const en = {
       note: (min: number, max: number) => `Write ${min} to ${max} characters.`,
       contact: "Remove phone numbers, emails and chat links. Contact details are shared after an offer is accepted.",
       tooMany: (n: number) => `You can have at most ${n} open requests. Close one to post another.`,
+      tooManyUnverified:
+        "Until your identity check is approved, you can have 1 open request. Close it, or wait for approval to post more.",
+      dailyRequests: (n: number) => `You can post up to ${n} requests a day. You can post again tomorrow.`,
+      dailyOffers: (n: number, level: string, next: string | null) =>
+        `You have sent all ${n} new offers your level (${level}) allows today. You can send more tomorrow.${next ? ` ${next}` : ""}`,
       notOpen: "This request is no longer taking offers.",
       notApproved: "Your vendor account must be approved before you can send offers.",
       own: "You cannot send an offer on your own request.",

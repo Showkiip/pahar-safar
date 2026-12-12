@@ -7,6 +7,9 @@ import { todayInPakistan } from "@/lib/format";
 import { getActiveCategories } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 import { t } from "@/lib/strings";
+import { Callout } from "@/components/admin-ui";
+import { requestBlockMessage, requestCounts } from "@/lib/trip-request-service";
+import { requestBlock } from "@/lib/trip-requests";
 
 export const metadata: Metadata = { title: t.requests.newTitle, robots: { index: false } };
 
@@ -16,10 +19,13 @@ function addDay(date: string) {
 
 export default async function NewTripRequestPage() {
   const user = await requireUser("/requests/new");
-  const [categories, cities] = await Promise.all([
+  const [categories, cities, counts] = await Promise.all([
     getActiveCategories(),
     prisma.location.findMany({ where: { type: "CITY" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    requestCounts(user.id, new Date()),
   ]);
+  // Said before the form, so nobody fills it in only to be told they cannot post.
+  const blocked = requestBlock(counts, user.kyc?.status);
   const r = t.requests;
   const tomorrow = addDay(todayInPakistan());
 
@@ -29,6 +35,11 @@ export default async function NewTripRequestPage() {
       <div className="mb-5 empty:hidden">
         <KycNotice user={user} />
       </div>
+      {blocked && (
+        <div className="mb-5">
+          <Callout tone="amber">{requestBlockMessage(blocked)}</Callout>
+        </div>
+      )}
 
       <TripRequestForm
         categories={categories.map((c) => ({ id: c.id, name: t.categories[c.key].name }))}

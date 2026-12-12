@@ -246,8 +246,14 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
         </Card>
       )}
 
+      {view.offerBlocked && <Notice tone="warn">{view.offerBlocked}</Notice>}
       {view.canOffer && (!myOffer || myOffer.status === "WITHDRAWN") && (
-        <Button title="Send your price" icon="pricetag" onPress={openOffer} />
+        <>
+          <Button title="Send your price" icon="pricetag" onPress={openOffer} />
+          {view.offersLeftToday !== null && view.dailyOfferLimit !== null && !myOffer && (
+            <Muted style={{ textAlign: "center" }}>{`${view.offersLeftToday} of ${view.dailyOfferLimit} new offers left today`}</Muted>
+          )}
+        </>
       )}
 
       <Questions

@@ -193,11 +193,9 @@ function PostForm({ options }: { options: Options }) {
 
   return (
     <Screen>
-      {options.openRequests >= options.limits.maxOpen && (
+      {options.blocked && (
         <Notice tone="warn">
-          <Text style={{ color: colors.amber, fontSize: 15, lineHeight: 21 }}>
-            {`You already have ${options.openRequests} trips taking offers, the most at one time. Book or close one to post another.`}
-          </Text>
+          <Text style={{ color: colors.amber, fontSize: 15, lineHeight: 21 }}>{options.blocked}</Text>
           <Pressable accessibilityRole="button" onPress={() => router.push("/home")} style={{ marginTop: 8 }}>
             <Text style={{ color: colors.accentDark, fontWeight: "700", fontSize: 15 }}>See my trips</Text>
           </Pressable>
@@ -243,9 +241,7 @@ function PostForm({ options }: { options: Options }) {
           style={{ fontSize: 18, lineHeight: 26, color: colors.ink, minHeight: 150, marginTop: 12, marginBottom: 8, padding: 0 }}
         />
         {errors.note ? <ErrorText>{errors.note}</ErrorText> : null}
-        <Text style={{ fontSize: 12, color: colors.muted, marginBottom: 8 }}>
-          No phone numbers here. They are shared when you book.
-        </Text>
+        <Text style={{ fontSize: 12, color: colors.muted, marginBottom: 8 }}>No phone numbers here. They are shared when you book.</Text>
 
         <PostRow
           icon="location"

@@ -1,9 +1,17 @@
 // Rules for trip requests and vendor offers, shared by the server actions, the pages
 // and the tests. Kept free of database code so it can be tested directly.
 
-import type { CategoryKey, ProviderType } from "@prisma/client";
+import type { CategoryKey, ProviderType, VendorLevel, VerificationStatus } from "@prisma/client";
 
 export const MAX_OPEN_REQUESTS = 3;
+// Until an admin approves the identity check, a tourist can have one request open, so
+// a fake account cannot fill vendors' lists.
+export const MAX_OPEN_REQUESTS_UNVERIFIED = 1;
+// New requests per Pakistan day, so closing and reposting cannot become spam.
+export const MAX_REQUESTS_PER_DAY = 5;
+// New offers a vendor can send per Pakistan day, by level; null means no limit.
+// Changing an offer already sent does not count.
+export const DAILY_OFFERS: Record<VendorLevel, number | null> = { NEW: 10, VERIFIED: 30, TOP_RATED: null };
 export const MAX_OFFERS_PER_REQUEST = 8;
 export const REQUEST_OPEN_HOURS = 72;
 // Complete tours take longer to plan and price, so they stay open longer.
@@ -59,6 +67,30 @@ const PAKISTAN_OFFSET_HOURS = 5;
 export function tripStartsAt(startDate: Date | string): Date {
   const day = typeof startDate === "string" ? startDate : startDate.toISOString().slice(0, 10);
   return new Date(new Date(`${day}T00:00:00Z`).getTime() - PAKISTAN_OFFSET_HOURS * HOUR);
+}
+
+// Midnight in Pakistan at the start of the day `now` falls in. Daily limits reset then.
+export function pakistanDayStart(now: Date): Date {
+  const day = new Date(now.getTime() + PAKISTAN_OFFSET_HOURS * HOUR).toISOString().slice(0, 10);
+  return tripStartsAt(day);
+}
+
+export function maxOpenRequests(kycStatus: VerificationStatus | null | undefined) {
+  return kycStatus === "APPROVED" ? MAX_OPEN_REQUESTS : MAX_OPEN_REQUESTS_UNVERIFIED;
+}
+
+// Why a tourist cannot post another request right now, or null if they can.
+export function requestBlock(counts: { open: number; today: number }, kycStatus: VerificationStatus | null | undefined) {
+  const maxOpen = maxOpenRequests(kycStatus);
+  if (counts.open >= maxOpen) return { reason: maxOpen === MAX_OPEN_REQUESTS ? ("open" as const) : ("unverified" as const), limit: maxOpen };
+  if (counts.today >= MAX_REQUESTS_PER_DAY) return { reason: "daily" as const, limit: MAX_REQUESTS_PER_DAY };
+  return null;
+}
+
+// New offers a vendor can still send today; null means no limit.
+export function offersLeftToday(level: VendorLevel, sentToday: number): number | null {
+  const limit = DAILY_OFFERS[level];
+  return limit === null ? null : Math.max(0, limit - sentToday);
 }
 
 // A request stops taking offers after REQUEST_OPEN_HOURS, or when the trip day starts,

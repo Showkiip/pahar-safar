@@ -83,6 +83,9 @@ export type VendorView = {
   canOffer: boolean;
   canAsk: boolean;
   questionsLeft: number;
+  offersLeftToday: number | null;
+  dailyOfferLimit: number | null;
+  offerBlocked: string | null;
   needsItinerary: boolean;
   myOffer: {
     id: string;
@@ -103,8 +106,18 @@ export type Options = {
   cities: { id: string; name: string; region: string | null }[];
   tourServices: { key: string; name: string }[];
   stayLevels: { key: string; name: string }[];
-  limits: { maxOpen: number; maxPeople: number; maxPlaces: number; maxTourDays: number; noteMin: number; noteMax: number };
+  limits: {
+    maxOpen: number;
+    maxPerDay: number;
+    maxPeople: number;
+    maxPlaces: number;
+    maxTourDays: number;
+    noteMin: number;
+    noteMax: number;
+  };
   openRequests: number;
+  // Why the tourist cannot post right now, or null.
+  blocked: string | null;
   today: string;
   phone: string;
 };

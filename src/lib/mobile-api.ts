@@ -17,7 +17,8 @@ import {
   requestTitle,
   startingPricesFor,
 } from "./trip-request-queries";
-import { acceptsOffers, canAcceptOffers, MAX_QUESTIONS_PER_VENDOR, requestState, typicalRange } from "./trip-requests";
+import { dailyOffersMessage, offersSentToday } from "./trip-request-service";
+import { acceptsOffers, canAcceptOffers, DAILY_OFFERS, MAX_QUESTIONS_PER_VENDOR, offersLeftToday, requestState, typicalRange } from "./trip-requests";
 
 // The JSON API behind the mobile app. Every call but sign-in carries the token from
 // sign-in as "Authorization: Bearer <token>". Errors come back as
@@ -257,7 +258,7 @@ export async function vendorRequest(user: MobileUser, id: string) {
   const mine = request.offers[0] ?? null;
   const isTour = request.category.key === "TOUR_PACKAGE";
   const cityPath = cityPathOf(request.location.path) ?? request.location.path;
-  const [names, typical, listings] = await Promise.all([
+  const [names, typical, listings, sentToday] = await Promise.all([
     placeNamesFor([request]),
     typicalFor(request),
     isTour
@@ -267,8 +268,12 @@ export async function vendorRequest(user: MobileUser, id: string) {
           orderBy: { title: "asc" },
           select: { id: true, title: true },
         }),
+    offersSentToday(vendor.id, now),
   ]);
   const open = acceptsOffers(request, now);
+  // Only a first offer on a request counts towards the daily limit.
+  const offersLeft = offersLeftToday(vendor.level, sentToday);
+  const outOfOffers = !mine && offersLeft === 0;
   const mayAct = approved && open && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN");
   const asked = request.questions.filter((q) => q.vendorId === vendor.id).length;
   return {
@@ -277,7 +282,12 @@ export async function vendorRequest(user: MobileUser, id: string) {
     typical,
     approved,
     listings,
-    canOffer: mayAct,
+    canOffer: mayAct && !outOfOffers,
+    // New offers left today and the daily limit (both null when there is no limit), and
+    // the reason this vendor cannot offer here today.
+    offersLeftToday: mine ? null : offersLeft,
+    dailyOfferLimit: DAILY_OFFERS[vendor.level],
+    offerBlocked: mayAct && outOfOffers ? dailyOffersMessage(vendor.level) : null,
     canAsk: mayAct && asked < MAX_QUESTIONS_PER_VENDOR,
     questionsLeft: Math.max(0, MAX_QUESTIONS_PER_VENDOR - asked),
     needsItinerary: isTour,

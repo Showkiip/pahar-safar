@@ -12,9 +12,28 @@ import { formatPrice, toDateString } from "@/lib/format";
 import { requireVendor } from "@/lib/session";
 import { MessageButton } from "@/components/message-button";
 import { t } from "@/lib/strings";
-import { cityPathOf, listingsForRequest, placeNamesFor, requestsForVendor, requestTitle, startingPricesFor } from "@/lib/trip-request-queries";
-import { acceptsOffers, ITINERARY_MAX, ITINERARY_MIN, NOTE_MIN, OFFER_NOTE_MAX, requestState, typicalRange } from "@/lib/trip-requests";
+import {
+  cityPathOf,
+  listingsForRequest,
+  placeNamesFor,
+  requestsForVendor,
+  requestTitle,
+  startingPricesFor,
+} from "@/lib/trip-request-queries";
+import {
+  acceptsOffers,
+  DAILY_OFFERS,
+  ITINERARY_MAX,
+  offersLeftToday,
+  ITINERARY_MIN,
+  NOTE_MIN,
+  OFFER_NOTE_MAX,
+  requestState,
+  typicalRange,
+} from "@/lib/trip-requests";
 import { RequestQuestions } from "@/components/request-questions";
+import { Callout } from "@/components/admin-ui";
+import { dailyOffersMessage, offersSentToday } from "@/lib/trip-request-service";
 
 export const metadata: Metadata = { title: t.vendor.tabRequests, robots: { index: false } };
 
@@ -47,7 +66,7 @@ export default async function VendorRequestPage({ params }: Props) {
   const cityPath = cityPathOf(request.location.path) ?? request.location.path;
 
   const isTour = request.category.key === "TOUR_PACKAGE";
-  const [listings, prices, placeNames] = await Promise.all([
+  const [listings, prices, placeNames, sentToday] = await Promise.all([
     prisma.listing.findMany({
       where: { vendorId: vendor.id, ...listingsForRequest(request.categoryId, cityPath) },
       orderBy: { title: "asc" },
@@ -55,6 +74,7 @@ export default async function VendorRequestPage({ params }: Props) {
     }),
     startingPricesFor(request.categoryId, cityPath),
     placeNamesFor([request]),
+    offersSentToday(vendor.id, new Date()),
   ]);
   const units = isActiveCategory(request.category.key)
     ? billableUnits(request.category.key, toDateString(request.startDate), toDateString(request.endDate))
@@ -63,6 +83,10 @@ export default async function VendorRequestPage({ params }: Props) {
   const approved = vendor.verificationStatus === "APPROVED";
   const open = acceptsOffers(request, now);
   const canOffer = approved && open && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN");
+  // Only a first offer on a request counts towards the daily limit.
+  const left = offersLeftToday(vendor.level, sentToday);
+  const dailyLimit = DAILY_OFFERS[vendor.level];
+  const outOfOffers = !mine && left === 0;
   const mineListing = mine && mine.listing.status !== "CUSTOM" ? mine.listingId : "";
 
   return (
@@ -92,7 +116,9 @@ export default async function VendorRequestPage({ params }: Props) {
           {mine.status === "ACCEPTED" && (
             <p className="mt-3 text-sm text-green-800">
               {vr.won}{" "}
-              <Link href="/vendor/bookings" className="font-semibold underline">{t.vendor.tabBookings}</Link>
+              <Link href="/vendor/bookings" className="font-semibold underline">
+                {t.vendor.tabBookings}
+              </Link>
             </p>
           )}
           {mine.status === "DECLINED" && <p className="mt-3 text-sm text-muted">{vr.lost}</p>}
@@ -117,53 +143,58 @@ export default async function VendorRequestPage({ params }: Props) {
       {canOffer && (
         <section className={`${cardClass} mb-5`}>
           <h2 className="mb-3 font-semibold">{mine?.status === "ACTIVE" ? vr.editTitle : vr.sendTitle}</h2>
-          <ActionForm action={sendOffer.bind(null, request.id)} className="space-y-4">
-            {!isTour && listings.length > 0 && (
-              <SelectInput
-                name="listingId"
-                label={vr.listing}
-                hint={vr.listingHint}
-                mark="optional"
-                defaultValue={mine ? mineListing : listings.length === 1 ? listings[0].id : ""}
-                options={[...listings.map((l) => ({ value: l.id, label: l.title })), { value: "", label: vr.customOption }]}
-              />
-            )}
-            <TextInput
-              name="price"
-              label={vr.price}
-              hint={vr.priceHint}
-              mark="required"
-              digitsOnly
-              maxLength={9}
-              defaultValue={mine ? String(mine.price) : ""}
-            />
-            <TextArea
-              name="note"
-              label={vr.note}
-              hint={vr.noteHint}
-              mark="required"
-              rows={4}
-              minLength={NOTE_MIN}
-              maxLength={OFFER_NOTE_MAX}
-              counter="charCount"
-              defaultValue={mine?.note ?? ""}
-            />
-            {isTour && (
-              <TextArea
-                name="itinerary"
-                label={vr.itinerary}
-                hint={vr.itineraryHint}
+          {outOfOffers ? (
+            <Callout tone="amber">{dailyOffersMessage(vendor.level)}</Callout>
+          ) : (
+            <ActionForm action={sendOffer.bind(null, request.id)} className="space-y-4">
+              {!mine && left !== null && dailyLimit !== null && <p className="text-sm text-muted">{vr.offersLeft(left, dailyLimit)}</p>}
+              {!isTour && listings.length > 0 && (
+                <SelectInput
+                  name="listingId"
+                  label={vr.listing}
+                  hint={vr.listingHint}
+                  mark="optional"
+                  defaultValue={mine ? mineListing : listings.length === 1 ? listings[0].id : ""}
+                  options={[...listings.map((l) => ({ value: l.id, label: l.title })), { value: "", label: vr.customOption }]}
+                />
+              )}
+              <TextInput
+                name="price"
+                label={vr.price}
+                hint={vr.priceHint}
                 mark="required"
-                placeholder={vr.itineraryPlaceholder}
-                rows={8}
-                minLength={ITINERARY_MIN}
-                maxLength={ITINERARY_MAX}
-                counter="charCount"
-                defaultValue={mine?.itinerary ?? ""}
+                digitsOnly
+                maxLength={9}
+                defaultValue={mine ? String(mine.price) : ""}
               />
-            )}
-            <SubmitButton>{mine?.status === "ACTIVE" ? vr.update : vr.send}</SubmitButton>
-          </ActionForm>
+              <TextArea
+                name="note"
+                label={vr.note}
+                hint={vr.noteHint}
+                mark="required"
+                rows={4}
+                minLength={NOTE_MIN}
+                maxLength={OFFER_NOTE_MAX}
+                counter="charCount"
+                defaultValue={mine?.note ?? ""}
+              />
+              {isTour && (
+                <TextArea
+                  name="itinerary"
+                  label={vr.itinerary}
+                  hint={vr.itineraryHint}
+                  mark="required"
+                  placeholder={vr.itineraryPlaceholder}
+                  rows={8}
+                  minLength={ITINERARY_MIN}
+                  maxLength={ITINERARY_MAX}
+                  counter="charCount"
+                  defaultValue={mine?.itinerary ?? ""}
+                />
+              )}
+              <SubmitButton>{mine?.status === "ACTIVE" ? vr.update : vr.send}</SubmitButton>
+            </ActionForm>
+          )}
         </section>
       )}
       {!canOffer && !mine && <p className="mt-4 text-sm text-muted">{!approved ? vr.needsListing : r.closed}</p>}
