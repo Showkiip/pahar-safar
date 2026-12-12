@@ -1,7 +1,7 @@
 # Pahar Safar
 
 Marketplace for hotels, jeeps and guides in Gilgit-Baltistan. This is Phase 1 (MVP).
-To put it online, see [DEPLOY.md](DEPLOY.md).
+To put it online, see [DEPLOY.md](DEPLOY.md). For everything else (every feature, rule, the mobile app and its API), read [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Run it
 
