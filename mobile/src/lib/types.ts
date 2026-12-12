@@ -103,7 +103,8 @@ export type Options = {
   cities: { id: string; name: string; region: string | null }[];
   tourServices: { key: string; name: string }[];
   stayLevels: { key: string; name: string }[];
-  limits: { maxPeople: number; maxPlaces: number; maxTourDays: number; noteMin: number; noteMax: number };
+  limits: { maxOpen: number; maxPeople: number; maxPlaces: number; maxTourDays: number; noteMin: number; noteMax: number };
+  openRequests: number;
   today: string;
   phone: string;
 };
