@@ -170,6 +170,7 @@ export default async function BookingsPage({ searchParams }: Props) {
                       variant="button"
                       tone="danger"
                       icon="disputes"
+                      dialogIcon="disputes"
                       label={b.reportProblem}
                       title={b.reportTitle}
                       body={b.reportBody}
