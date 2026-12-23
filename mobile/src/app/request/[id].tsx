@@ -285,7 +285,9 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
       <RequestDetails
         request={request}
         typical={view.typical}
-        footer="The traveller's name and phone are shared once they book your offer."
+        // Only while the offer can still be booked. Once it is, the notice on the offer says
+        // where the traveller's phone is; after another offer won, it no longer applies.
+        footer={!view.booking && (!myOffer || myOffer.status === "ACTIVE") ? "The traveller's name and phone are shared once they book your offer." : undefined}
       />
 
       {myOffer && (
