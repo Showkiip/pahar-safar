@@ -8,15 +8,17 @@ import { t } from "@/lib/strings";
 // keeps in the phone's secure storage.
 export async function POST(request: Request) {
   const e = t.auth.errors;
-  if (!(await rateLimit(`mobile-login-ip:${await clientIp()}`, 100, 15 * 60))) return fail(429, e.tooMany);
+  const ip = await clientIp();
+  if (!(await rateLimit(`mobile-login-ip:${ip}`, 100, 15 * 60))) return fail(429, e.tooMany);
   let body: { identifier?: unknown; password?: unknown } = {};
   try {
     body = await request.json();
   } catch {}
   const identifier = String(body.identifier ?? "").slice(0, 200);
-  if (!(await rateLimit(`mobile-login-id:${identifier.toLowerCase()}`, 20, 15 * 60))) return fail(429, e.tooMany);
+  // Per account AND address, so someone else's tries cannot block the owner's phone.
+  if (!(await rateLimit(`mobile-login-id:${ip}:${identifier.toLowerCase()}`, 20, 15 * 60))) return fail(429, e.tooMany);
 
-  const result = await checkCredentials(identifier, String(body.password ?? ""));
+  const result = await checkCredentials(identifier, String(body.password ?? ""), ip);
   if (!result.ok) {
     const message = result.reason === "locked" ? t.mobile.lockedShort : result.reason === "suspended" ? e.suspended : e.invalidLogin;
     return fail(401, message);

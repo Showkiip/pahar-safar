@@ -240,7 +240,7 @@ const en = {
     checkFields: "Please check the highlighted fields.",
     notFound: "This request is not available any more.",
     vendorOnly: "Only vendor accounts can do this.",
-    lockedShort: "Too many wrong passwords. This account is locked for 15 minutes. You can reset your password on the website.",
+    lockedShort: "Too many wrong passwords. Sign-in to this account is paused for a while. You can reset your password on the website.",
   },
   requests: {
     title: "Trip requests",
@@ -447,6 +447,23 @@ const en = {
     savePassword: "Save new password",
     resetDone: "Your password has changed. Sign in with the new one.",
     resetInvalid: "This link has expired or was already used. Ask for a new one.",
+    // Sent to the owner when wrong passwords lock their account.
+    lockEmail: {
+      subject: "Your Pahar Safar sign-in was paused",
+      body: (name: string, wholeAccount: boolean, ip: string, minutes: number, resetLink: string) =>
+        [
+          `Hi ${name},`,
+          "",
+          wholeAccount
+            ? `Someone typed the wrong password for your Pahar Safar account many times, from different places. To keep it safe, sign-in is paused everywhere for ${minutes} minutes.`
+            : `Someone typed the wrong password for your Pahar Safar account 5 times from the address ${ip}. Sign-in from that address is paused for ${minutes} minutes. You can still sign in from your own phone or computer.`,
+          "",
+          "If this was you, wait and try again, or reset your password now. If it was not you, reset your password to be safe:",
+          resetLink,
+          "",
+          "Pahar Safar",
+        ].join("\n"),
+    },
     requestNew: "Send a new link",
     verifyTitle: "Confirm your email",
     verifySentTo: (email: string) => `We sent a link to ${email}. Open it to confirm your email. It works for 24 hours.`,
@@ -486,7 +503,7 @@ const en = {
       phoneTaken: "Another account already uses this mobile number.",
       terms: "Please confirm to continue.",
       tooMany: "Too many attempts. Please wait a few minutes and try again.",
-      locked: "Too many wrong passwords. For your safety, this account is locked for 15 minutes, or reset your password now.",
+      locked: "Too many wrong passwords. For your safety, sign-in to this account is paused for a while, or reset your password now.",
       suspended: "This account has been suspended. Contact support if you think this is a mistake.",
       bot: "Something went wrong with the form. Reload the page and try again.",
       // A person whose browser filled the form in for them can send it within 2 seconds.
@@ -1269,6 +1286,7 @@ const en = {
     reasonRequired: "Give a reason. The person affected will see it.",
     preview: "Preview",
     viewDoc: "View",
+    docKycOnly: "Only staff who review identity checks can open it",
     payout: "Payout",
     phone: "Phone",
     noDocs: "No documents uploaded.",

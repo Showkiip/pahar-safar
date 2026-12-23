@@ -15,6 +15,7 @@ import { refreshVendor } from "@/lib/metrics";
 import { notify } from "@/lib/notifications";
 import { emailLocalPart, isDisposableEmail, passwordProblem } from "@/lib/passwords";
 import { homeFor } from "@/lib/permissions";
+import { loginLockedFor } from "@/lib/credentials";
 import { clearRateLimit, clientIp, rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser, requireUser } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -69,6 +70,8 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
         select: { lockedUntil: true, suspendedAt: true, passwordHash: true },
       })
     : null;
+  // Only the account-wide lock is checked here; the lock for this address is checked
+  // with the password, in checkCredentials.
   if (user?.lockedUntil && user.lockedUntil > new Date()) return { error: e.locked };
   // Likewise, a suspended account only says so to someone who knows its password.
   if (user?.suspendedAt && (await bcrypt.compare(str(fd, "password").slice(0, 200), user.passwordHash))) return { error: e.suspended };
@@ -79,8 +82,7 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
     await signIn("credentials", { identifier, password: str(fd, "password"), redirectTo: requested && requested !== "/" ? requested : "/after-login" });
   } catch (error) {
     if (error instanceof AuthError) {
-      const after = where ? await prisma.user.findUnique({ where: "email" in where ? { email: where.email } : { phone: where.phone }, select: { lockedUntil: true } }) : null;
-      return { error: after?.lockedUntil && after.lockedUntil > new Date() ? e.locked : e.invalidLogin };
+      return { error: (await loginLockedFor(identifier, ip)) ? e.locked : e.invalidLogin };
     }
     throw error; // signIn signals success by throwing a redirect
   }
