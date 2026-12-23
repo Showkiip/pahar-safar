@@ -155,8 +155,13 @@ from the database on every request, so a change applies on the next page load.
 
 **Signing in**
 
-- After 5 wrong passwords in a row, the account is locked for 15 minutes. An admin can
-  unlock it.
+- Wrong passwords are counted **per account and per visitor address**. After 5 from one
+  address within 15 minutes, sign-in to that account is paused **from that address only**, so
+  someone who knows your email cannot lock you out of your own phone or computer.
+- After 50 wrong passwords within an hour from all addresses together (guessing spread over
+  many addresses), the whole account is locked for 60 minutes. An admin can unlock it.
+- Resetting the password ends both kinds of pause straight away.
+- The owner gets an email when either lock happens, at most one an hour for each kind.
 - An unknown email gets the same message, and takes the same time to answer, as a wrong
   password. Nobody can find out who has an account.
 - **Forgot password** always gives the same answer. Reset links work once, for 30 minutes.
@@ -167,7 +172,7 @@ from the database on every request, so a change applies on the next page load.
 - **Bots:** public forms carry a hidden field and a signed time stamp. A filled hidden
   field, a form sent back within 2 seconds, or a forged stamp is refused. There is no captcha.
 - **Rate limits,** stored in MySQL so they survive restarts:
-  - sign-in: 100 per 15 minutes per IP
+  - sign-in: 100 per 15 minutes per IP; in the app also 20 per 15 minutes per account and IP
   - sign-ups: 20 per hour per IP
   - reset emails: 3 per hour per address
 - **Tokens:** every link and token is a random 32-byte value. Only its SHA-256 hash is stored.
@@ -175,8 +180,14 @@ from the database on every request, so a change applies on the next page load.
   a user writes is rendered as HTML.
 - **Headers:** a strict Content Security Policy, no framing, `nosniff`, a strict
   referrer policy, camera, microphone and location turned off, and HSTS in production.
-- **Private files:** identity documents, chat files and PDF plans are kept outside the
-  public folder, and are served only to the people allowed to see them.
+- **Visitor address:** read from `X-Real-IP`, which Hostinger's proxy sets, or else the
+  **last** entry of `X-Forwarded-For`. Earlier entries are typed by the visitor and are never
+  trusted, so nobody can dodge a limit by faking the header. If Cloudflare is ever put in
+  front of Hostinger, this has to change (see `src/lib/client-ip.ts`).
+- **Private files:** identity documents, business documents, chat files and PDF plans are
+  kept outside the public folder, and are served only to the people allowed to see them.
+  Identity documents and business documents (registration, tourism licence) both need the
+  `kyc.review` permission.
 
 ---
 
