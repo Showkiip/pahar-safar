@@ -19,7 +19,7 @@ import {
   startingPricesFor,
 } from "./trip-request-queries";
 import { dailyOffersMessage, offersSentToday } from "./trip-request-service";
-import { acceptsOffers, canAcceptOffers, DAILY_OFFERS, MAX_QUESTIONS_PER_VENDOR, offersLeftToday, requestState, typicalRange } from "./trip-requests";
+import { acceptsOffers, canAcceptOffers, canSendOffer, DAILY_OFFERS, MAX_QUESTIONS_PER_VENDOR, offersLeftToday, requestState, typicalRange } from "./trip-requests";
 
 // The JSON API behind the mobile app. Every call but sign-in carries the token from
 // sign-in as "Authorization: Bearer <token>". Errors come back as
@@ -292,7 +292,8 @@ export async function vendorRequest(user: MobileUser, id: string) {
   // Only a first offer on a request counts towards the daily limit.
   const offersLeft = offersLeftToday(vendor.level, sentToday);
   const outOfOffers = !mine && offersLeft === 0;
-  const mayAct = approved && open && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN");
+  // One offer per trip: once sent (even if withdrawn later) it cannot be changed or sent again.
+  const mayAct = approved && open && canSendOffer(mine);
   const asked = request.questions.filter((q) => q.vendorId === vendor.id).length;
   return {
     as: "vendor" as const,
@@ -308,7 +309,7 @@ export async function vendorRequest(user: MobileUser, id: string) {
     offerBlocked: mayAct && outOfOffers ? dailyOffersMessage(vendor.level) : null,
     // Questions now go in the private chat; older questions still show below.
     canAsk: false,
-    canMessage: (mayAct && !(mine && mine.status === "DECLINED")) || mine?.status === "ACTIVE" || mine?.status === "ACCEPTED",
+    canMessage: mayAct || mine?.status === "ACTIVE" || mine?.status === "ACCEPTED",
     questionsLeft: Math.max(0, MAX_QUESTIONS_PER_VENDOR - asked),
     needsItinerary: isTour,
     myOffer: mine

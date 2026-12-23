@@ -1,6 +1,6 @@
 import { Prisma, type Vendor, type VendorLevel } from "@prisma/client";
 import { attachmentName } from "@/lib/chat-rules";
-import { asStoredItinerary, type StoredItinerary } from "@/lib/itinerary-file";
+import type { StoredItinerary } from "@/lib/itinerary-file";
 import { UploadError, deletePrivateDocument, storePrivateDocument, validatePdfs } from "@/lib/storage";
 import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory } from "@/lib/categories";
@@ -50,6 +50,7 @@ import {
   TOUR_OPEN_HOURS,
   TOUR_SERVICES,
   tripDays,
+  canSendOffer,
 } from "@/lib/trip-requests";
 
 // The rules for trip requests, offers and questions, shared by the website's server
@@ -327,17 +328,11 @@ export async function sendOfferFor(vendor: Vendor, requestId: string, fd: FormDa
 
   const note = readNote(fd, OFFER_NOTE_MAX, fieldErrors);
   let itinerary: string | null = null;
-  // Complete tours: a typed plan, a PDF plan, or both. A new PDF replaces the old one.
+  // Complete tours: a typed plan, a PDF plan, or both.
   let newPdf: StoredItinerary | null = null;
-  let keptPdf: StoredItinerary | null = null;
   if (isTour) {
-    const before = await prisma.offer.findUnique({
-      where: { requestId_vendorId: { requestId, vendorId: vendor.id } },
-      select: { itineraryFile: true },
-    });
     const upload = fd.get("itineraryPdf");
     const file = upload instanceof File && upload.size > 0 ? upload : null;
-    keptPdf = fd.get("removeItineraryPdf") === "1" ? null : asStoredItinerary(before?.itineraryFile);
     if (file) {
       try {
         const [item] = await validatePdfs([file]);
@@ -348,7 +343,7 @@ export async function sendOfferFor(vendor: Vendor, requestId: string, fd: FormDa
         fieldErrors.itineraryPdf = error.message;
       }
     }
-    const hasPdf = !!(newPdf ?? keptPdf) || !!fieldErrors.itineraryPdf;
+    const hasPdf = !!newPdf || !!fieldErrors.itineraryPdf;
     itinerary = String(fd.get("itinerary") ?? "").trim() || null;
     if (!itinerary && !hasPdf) fieldErrors.itinerary = e.itineraryOrPdf(ITINERARY_MIN);
     else if (itinerary && !hasPdf && itinerary.length < ITINERARY_MIN) fieldErrors.itinerary = e.itinerary(ITINERARY_MIN, ITINERARY_MAX);
@@ -359,50 +354,45 @@ export async function sendOfferFor(vendor: Vendor, requestId: string, fd: FormDa
     if (newPdf) await deletePrivateDocument(newPdf.key);
     return { fieldErrors };
   }
-  const itineraryFile = newPdf ?? keptPdf;
 
   const outcome = await prisma.$transaction(async (tx) => {
     await lockRequest(tx, requestId);
     const fresh = await tx.tripRequest.findUnique({ where: { id: requestId } });
     if (!fresh || !acceptsOffers(fresh, new Date())) return { error: e.notOpen };
 
-    const existing = await tx.offer.findUnique({ where: { requestId_vendorId: { requestId, vendorId: vendor.id } } });
-    if (existing && (existing.status === "ACCEPTED" || existing.status === "DECLINED")) return { error: e.alreadyDecided };
+    // One offer per vendor per request, and it is final once sent (even after withdrawing).
+    const existing = await tx.offer.findUnique({ where: { requestId_vendorId: { requestId, vendorId: vendor.id } }, select: { status: true } });
+    if (!canSendOffer(existing)) return { error: e.alreadySent };
 
-    // A first offer on this request counts towards the vendor's daily limit.
-    if (!existing && offersLeftToday(vendor.level, await offersSentToday(vendor.id, new Date(), tx)) === 0) {
+    if (offersLeftToday(vendor.level, await offersSentToday(vendor.id, new Date(), tx)) === 0) {
       return { error: dailyOffersMessage(vendor.level) };
     }
-
-    const takesSlot = !existing || existing.status === "WITHDRAWN";
-    if (takesSlot) {
-      const active = await tx.offer.count({ where: { requestId, status: "ACTIVE" } });
-      if (active >= MAX_OFFERS_PER_REQUEST) return { error: e.full };
-    }
+    const active = await tx.offer.count({ where: { requestId, status: "ACTIVE" } });
+    if (active >= MAX_OFFERS_PER_REQUEST) return { error: e.full };
 
     const offerListing = linked?.id ?? (await customListingFor(tx, vendor, request.locationId));
-    const data = {
-      listingId: offerListing,
-      price,
-      note,
-      itinerary,
-      itineraryFile: itineraryFile ?? Prisma.DbNull,
-      status: "ACTIVE" as const,
-    };
-    if (existing) await tx.offer.update({ where: { id: existing.id }, data });
-    else await tx.offer.create({ data: { ...data, requestId, vendorId: vendor.id } });
-    return { updated: !takesSlot, previous: asStoredItinerary(existing?.itineraryFile) };
+    await tx.offer.create({
+      data: {
+        requestId,
+        vendorId: vendor.id,
+        listingId: offerListing,
+        price,
+        note,
+        itinerary,
+        itineraryFile: newPdf ?? Prisma.DbNull,
+        status: "ACTIVE",
+      },
+    });
+    return {};
   });
   if ("error" in outcome) {
     if (newPdf) await deletePrivateDocument(newPdf.key);
     return { error: outcome.error };
   }
-  // The old PDF goes once it is replaced or removed.
-  if (outcome.previous && outcome.previous.key !== itineraryFile?.key) await deletePrivateDocument(outcome.previous.key);
 
   await notify(
     request.touristId,
-    outcome.updated ? "offerUpdated" : "offerReceived",
+    "offerReceived",
     { name: vendor.displayName, price: formatPrice(price), trip: tripLabel(request) },
     `/requests/${requestId}`,
     request.contactPhone,

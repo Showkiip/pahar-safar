@@ -13,6 +13,12 @@ export const MAX_REQUESTS_PER_DAY = 5;
 // Changing an offer already sent does not count.
 export const DAILY_OFFERS: Record<VendorLevel, number | null> = { NEW: 10, VERIFIED: 30, TOP_RATED: null };
 export const MAX_OFFERS_PER_REQUEST = 8;
+
+// One offer per vendor per request, final once sent: there is no second offer and no
+// edit, not even after the vendor withdraws it.
+export function canSendOffer(existing: { status: string } | null | undefined) {
+  return !existing;
+}
 export const REQUEST_OPEN_HOURS = 72;
 // Complete tours take longer to plan and price, so they stay open longer.
 export const TOUR_OPEN_HOURS = 120;

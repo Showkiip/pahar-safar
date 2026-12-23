@@ -265,7 +265,7 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
     if (!myOffer) return;
     const yes = await confirm(
       "Withdraw your offer?",
-      "The traveller will no longer see it. You can send a new one while the request is open.",
+      "The traveller will no longer see it, and you cannot send another offer for this trip.",
       "Withdraw",
     );
     if (yes) action.run("withdraw", `/offers/${myOffer.id}/withdraw`);
@@ -285,7 +285,18 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
       />
 
       {myOffer && (
-        <Card>
+        <Card style={myOffer.status === "ACTIVE" ? { borderColor: colors.lake, borderWidth: 2 } : undefined}>
+          {myOffer.status === "ACTIVE" && (
+            <View style={{ flexDirection: "row", gap: 10, backgroundColor: colors.accentSoft, borderRadius: 10, padding: 12, marginBottom: 12 }}>
+              <Ionicons name="checkmark-circle" size={22} color={colors.lakeDark} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, fontWeight: "700", color: colors.accent }}>Offer sent</Text>
+                <Text style={{ fontSize: 14, color: colors.ink, lineHeight: 20, marginTop: 2 }}>
+                  The traveller can see your price. An offer cannot be changed or sent again. We tell you when they decide.
+                </Text>
+              </View>
+            </View>
+          )}
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Heading>Your offer</Heading>
             <Badge label={myOffer.statusLabel} tone={offerTone(myOffer.status)} />
@@ -299,8 +310,8 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
             </View>
           )}
           {myOffer.status === "DECLINED" && <Muted style={{ marginTop: 8 }}>The traveller chose another offer this time.</Muted>}
-          {view.canOffer && myOffer.status === "ACTIVE" && (
-            <Button title="Change my offer" variant="secondary" icon="create-outline" onPress={openOffer} style={{ marginTop: 12 }} />
+          {myOffer.status === "WITHDRAWN" && (
+            <Muted style={{ marginTop: 8 }}>You withdrew this offer. You cannot send another offer for this trip.</Muted>
           )}
           {view.canMessage && (
             <Button
@@ -325,16 +336,16 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
       )}
 
       {view.offerBlocked && <Notice tone="warn">{view.offerBlocked}</Notice>}
-      {view.canOffer && (!myOffer || myOffer.status === "WITHDRAWN") && (
+      {view.canOffer && !myOffer && (
         <>
           <Button title="Send your price" icon="pricetag" onPress={openOffer} />
-          {view.offersLeftToday !== null && view.dailyOfferLimit !== null && !myOffer && (
+          {view.offersLeftToday !== null && view.dailyOfferLimit !== null && (
             <Muted style={{ textAlign: "center" }}>{`${view.offersLeftToday} of ${view.dailyOfferLimit} new offers left today`}</Muted>
           )}
         </>
       )}
 
-      {view.canMessage && (!myOffer || myOffer.status === "WITHDRAWN") && (
+      {view.canMessage && !myOffer && (
         <Card>
           <Text style={{ fontSize: 15, color: colors.ink, lineHeight: 21 }}>
             Need to know more before you give a price? Ask the traveller in a private chat. Your messages mention this trip.

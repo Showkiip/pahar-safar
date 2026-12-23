@@ -71,7 +71,7 @@ function VendorHome({ data, error, refreshing, refresh }: Common & { data: Vendo
         {(
           [
             ["open", `New requests (${data.open.length})`],
-            ["offered", `My offers (${data.offered.length})`],
+            ["offered", `Offers sent (${data.offered.length})`],
           ] as const
         ).map(([key, label]) => (
           <Pressable

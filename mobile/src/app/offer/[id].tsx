@@ -3,7 +3,6 @@ import * as DocumentPicker from "expo-document-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
-import { ItineraryPdfButton } from "@/components/itinerary-pdf";
 import { colors } from "@/components/theme";
 import { Button, Card, Chip, ErrorText, Field, Label, Loading, Muted, Notice, Screen } from "@/components/ui";
 import { RequestDetails } from "@/components/request-details";
@@ -13,7 +12,7 @@ import { useSession } from "@/lib/session";
 import type { VendorView } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
 
-// A vendor's price for a request: send a new one or change the one they sent.
+// A vendor's price for a request. One offer per trip: once sent it cannot be changed.
 export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error: loadError } = useLoad<VendorView>(`/requests/${id}`);
@@ -38,15 +37,12 @@ export default function OfferScreen() {
 
 function OfferForm({ id, data }: { id: string; data: VendorView }) {
   const { call } = useSession();
-  // Changing an offer starts from the one already sent.
-  const mine = data.myOffer?.status === "ACTIVE" ? data.myOffer : null;
-  const [price, setPrice] = useState(mine ? String(mine.price) : "");
-  const [note, setNote] = useState(mine?.note ?? "");
-  const [itinerary, setItinerary] = useState(mine?.itinerary ?? "");
-  const [listingId, setListingId] = useState(mine?.listingId ?? "");
-  // A newly picked PDF plan, and whether to drop the one already attached.
+  const [price, setPrice] = useState("");
+  const [note, setNote] = useState("");
+  const [itinerary, setItinerary] = useState("");
+  const [listingId, setListingId] = useState("");
+  // The picked PDF plan, if any.
   const [pdf, setPdf] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
-  const [removePdf, setRemovePdf] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,7 +53,7 @@ function OfferForm({ id, data }: { id: string; data: VendorView }) {
     setError("");
     setErrors({});
     try {
-      const fields = { price: digitsOnly(price), note, itinerary, listingId, removeItineraryPdf: removePdf ? "1" : "" };
+      const fields = { price: digitsOnly(price), note, itinerary, listingId };
       if (pdf) {
         // With a file, the offer goes as a multipart form.
         const form = new FormData();
@@ -88,12 +84,9 @@ function OfferForm({ id, data }: { id: string; data: VendorView }) {
       return;
     }
     setPdf(asset);
-    setRemovePdf(false);
     fixed("itineraryPdf");
     fixed("itinerary");
   }
-
-  const currentPdf = mine?.itineraryPdf && !removePdf ? mine.itineraryPdf : null;
 
   return (
     <Screen>
@@ -166,14 +159,9 @@ function OfferForm({ id, data }: { id: string; data: VendorView }) {
                   <Ionicons name="close-circle" size={22} color={colors.muted} />
                 </Pressable>
               </View>
-            ) : currentPdf ? (
-              <>
-                <ItineraryPdfButton pdf={currentPdf} />
-                <Button title="Remove this PDF" variant="danger" onPress={() => setRemovePdf(true)} style={{ marginTop: 8 }} />
-              </>
             ) : null}
             <Button
-              title={pdf || currentPdf ? "Choose a different PDF" : "Attach a PDF plan"}
+              title={pdf ? "Choose a different PDF" : "Attach a PDF plan"}
               variant="secondary"
               icon="document-attach-outline"
               onPress={pickPdf}
@@ -186,13 +174,13 @@ function OfferForm({ id, data }: { id: string; data: VendorView }) {
       </Card>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Button
-        title={data.myOffer?.status === "ACTIVE" ? "Update my offer" : "Send offer"}
+        title="Send offer"
         icon="paper-plane"
         onPress={submit}
         loading={busy}
       />
       <Muted style={{ textAlign: "center", color: colors.muted }}>
-        The traveller sees your business name, level and rating with your price.
+        You can send one offer for this trip and cannot change it after sending, so check it first. The traveller sees your business name, level and rating with your price.
       </Muted>
     </Screen>
   );

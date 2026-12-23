@@ -22,6 +22,7 @@ import {
 } from "@/lib/trip-request-queries";
 import {
   acceptsOffers,
+  canSendOffer,
   DAILY_OFFERS,
   ITINERARY_MAX,
   offersLeftToday,
@@ -35,7 +36,7 @@ import { requestChatRef } from "@/lib/chat";
 import { asStoredItinerary, itineraryPath } from "@/lib/itinerary-file";
 import { FileInput } from "@/components/photo-picker";
 import { ItineraryPdfLink } from "@/components/itinerary-pdf-link";
-import { Callout } from "@/components/admin-ui";
+import { Badge, Callout, TONE } from "@/components/admin-ui";
 import { dailyOffersMessage, offersSentToday } from "@/lib/trip-request-service";
 
 export const metadata: Metadata = { title: t.vendor.tabRequests, robots: { index: false } };
@@ -85,13 +86,13 @@ export default async function VendorRequestPage({ params }: Props) {
   const range = typicalRange(prices, units);
   const approved = vendor.verificationStatus === "APPROVED";
   const open = acceptsOffers(request, now);
-  const canOffer = approved && open && (!mine || mine.status === "ACTIVE" || mine.status === "WITHDRAWN");
+  // One offer per trip: once sent it cannot be changed or sent again.
+  const canOffer = approved && open && canSendOffer(mine);
   // Only a first offer on a request counts towards the daily limit.
   const left = offersLeftToday(vendor.level, sentToday);
   const dailyLimit = DAILY_OFFERS[vendor.level];
   const outOfOffers = !mine && left === 0;
   const minePdf = mine ? asStoredItinerary(mine.itineraryFile) : null;
-  const mineListing = mine && mine.listing.status !== "CUSTOM" ? mine.listingId : "";
 
   return (
     <PageBody width="max-w-4xl">
@@ -107,7 +108,7 @@ export default async function VendorRequestPage({ params }: Props) {
         <section className={`${cardClass} mb-5`}>
           <div className="flex items-start justify-between gap-3">
             <h2 className="font-semibold">{vr.yourOffer}</h2>
-            <span className="text-xs font-semibold text-muted">{r.offerStatus[mine.status]}</span>
+            <Badge tone={TONE.offer[mine.status]}>{r.offerStatus[mine.status]}</Badge>
           </div>
           <p className="mt-1 text-xl font-bold">{formatPrice(mine.price)}</p>
           <p className="mt-2 whitespace-pre-line rounded bg-gray-50 p-2 text-sm">{mine.note}</p>
@@ -126,6 +127,8 @@ export default async function VendorRequestPage({ params }: Props) {
               </Link>
             </p>
           )}
+          {mine.status === "ACTIVE" && <p className="mt-3 text-sm text-muted">{vr.sentFinal}</p>}
+          {mine.status === "WITHDRAWN" && <p className="mt-3 text-sm text-muted">{vr.withdrawnFinal}</p>}
           {mine.status === "DECLINED" && <p className="mt-3 text-sm text-muted">{vr.lost}</p>}
           {(mine.status === "ACTIVE" || mine.status === "ACCEPTED") && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -145,7 +148,7 @@ export default async function VendorRequestPage({ params }: Props) {
         canAsk={false}
       />
 
-      {canOffer && (!mine || mine.status === "WITHDRAWN") && (
+      {canOffer && (
         <section className={`${cardClass} mb-5 flex flex-wrap items-center justify-between gap-3`}>
           <p className="text-sm text-muted">{vr.chatHint}</p>
           <MessageButton kind="REQUEST" refId={requestChatRef(request.id, vendor.id)} label={t.chat.messageTraveller} />
@@ -154,19 +157,19 @@ export default async function VendorRequestPage({ params }: Props) {
 
       {canOffer && (
         <section className={`${cardClass} mb-5`}>
-          <h2 className="mb-3 font-semibold">{mine?.status === "ACTIVE" ? vr.editTitle : vr.sendTitle}</h2>
+          <h2 className="mb-3 font-semibold">{vr.sendTitle}</h2>
           {outOfOffers ? (
             <Callout tone="amber">{dailyOffersMessage(vendor.level)}</Callout>
           ) : (
             <ActionForm action={sendOffer.bind(null, request.id)} className="space-y-4">
-              {!mine && left !== null && dailyLimit !== null && <p className="text-sm text-muted">{vr.offersLeft(left, dailyLimit)}</p>}
+              {left !== null && dailyLimit !== null && <p className="text-sm text-muted">{vr.offersLeft(left, dailyLimit)}</p>}
               {!isTour && listings.length > 0 && (
                 <SelectInput
                   name="listingId"
                   label={vr.listing}
                   hint={vr.listingHint}
                   mark="optional"
-                  defaultValue={mine ? mineListing : listings.length === 1 ? listings[0].id : ""}
+                  defaultValue={listings.length === 1 ? listings[0].id : ""}
                   options={[...listings.map((l) => ({ value: l.id, label: l.title })), { value: "", label: vr.customOption }]}
                 />
               )}
@@ -177,7 +180,6 @@ export default async function VendorRequestPage({ params }: Props) {
                 mark="required"
                 digitsOnly
                 maxLength={9}
-                defaultValue={mine ? String(mine.price) : ""}
               />
               <TextArea
                 name="note"
@@ -188,7 +190,6 @@ export default async function VendorRequestPage({ params }: Props) {
                 minLength={NOTE_MIN}
                 maxLength={OFFER_NOTE_MAX}
                 counter="charCount"
-                defaultValue={mine?.note ?? ""}
               />
               {isTour && (
                 <>
@@ -200,23 +201,11 @@ export default async function VendorRequestPage({ params }: Props) {
                     rows={8}
                     maxLength={ITINERARY_MAX}
                     counter="charCount"
-                    defaultValue={mine?.itinerary ?? ""}
                   />
-                  {minePdf && (
-                    <div className="flex flex-wrap items-center gap-3 rounded border border-slate-200 p-3 text-sm">
-                      <a href={itineraryPath(mine!.id)} target="_blank" rel="noopener" className="font-semibold text-accent hover:underline">
-                        {vr.pdfCurrent(minePdf.name)}
-                      </a>
-                      <label className="flex items-center gap-2 text-muted">
-                        <input type="checkbox" name="removeItineraryPdf" value="1" />
-                        {vr.pdfRemove}
-                      </label>
-                    </div>
-                  )}
-                  <FileInput name="itineraryPdf" label={minePdf ? vr.pdfReplace : vr.pdfLabel} hint={vr.pdfHint} accept="application/pdf" />
+                  <FileInput name="itineraryPdf" label={vr.pdfLabel} hint={vr.pdfHint} accept="application/pdf" />
                 </>
               )}
-              <SubmitButton>{mine?.status === "ACTIVE" ? vr.update : vr.send}</SubmitButton>
+              <SubmitButton>{vr.send}</SubmitButton>
             </ActionForm>
           )}
         </section>
