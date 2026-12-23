@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "@/auth";
 import { prisma } from "./db";
-import { can, type Permission } from "./permissions";
+import { can, isStaff, type Permission } from "./permissions";
 
 // The one place that decides who is signed in. Protected code re-reads the user from
 // the database, so a role change or a locked account takes effect at once and does not
@@ -20,8 +20,21 @@ export const getCurrentUser = cache(async () => {
   // A password change, a reset or "sign out of all devices" ends every session started before it.
   const validAfter = Math.max(user.passwordChangedAt?.getTime() ?? 0, user.sessionsRevokedAt?.getTime() ?? 0);
   if (session.authAt < validAfter) return null;
-  return user;
+  // Staff powers need two-step sign-in: set up, and passed in this session. Until then the
+  // person is treated as a traveller everywhere (pages, actions, file links), and the
+  // admin area sends them to set it up. `staffRole` keeps their real role for that page.
+  const result: typeof user & TwoFactorState = user;
+  if (isStaff(user.role) && !(user.totpEnabledAt && session.mfa)) {
+    return { ...result, role: "TOURIST" as Role, staffRole: user.role, twoFactorPending: true };
+  }
+  return result;
 });
+
+// Where staff set up (or finish) two-step sign-in.
+export const TWO_FACTOR_PATH = "/account/two-factor";
+
+// Set only for staff who still need two-step sign-in (see getCurrentUser).
+type TwoFactorState = { staffRole?: Role; twoFactorPending?: boolean };
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 

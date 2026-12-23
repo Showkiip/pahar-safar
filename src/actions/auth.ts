@@ -15,7 +15,7 @@ import { refreshVendor } from "@/lib/metrics";
 import { notify } from "@/lib/notifications";
 import { emailLocalPart, isDisposableEmail, passwordProblem } from "@/lib/passwords";
 import { homeFor } from "@/lib/permissions";
-import { loginLockedFor } from "@/lib/credentials";
+import { codeTriesLeft, loginLockedFor, needsCodeStep } from "@/lib/credentials";
 import { clearRateLimit, clientIp, rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser, requireUser } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -76,13 +76,21 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   // Likewise, a suspended account only says so to someone who knows its password.
   if (user?.suspendedAt && (await bcrypt.compare(str(fd, "password").slice(0, 200), user.passwordHash))) return { error: e.suspended };
 
+  // Staff with two-step sign-in: once the password is right, ask for the code on the
+  // same page, without signing in yet.
+  const code = str(fd, "code").trim().slice(0, 40);
+  if (!code && (await needsCodeStep(identifier, str(fd, "password"), ip))) return { needCode: true };
+
   const requested = safeCallback(fd.get("callbackUrl"), "");
   try {
     // "/" means "no particular page", so people land on their own dashboard instead.
-    await signIn("credentials", { identifier, password: str(fd, "password"), redirectTo: requested && requested !== "/" ? requested : "/after-login" });
+    await signIn("credentials", { identifier, password: str(fd, "password"), code, redirectTo: requested && requested !== "/" ? requested : "/after-login" });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: (await loginLockedFor(identifier, ip)) ? e.locked : e.invalidLogin };
+      if (await loginLockedFor(identifier, ip)) return { error: e.locked };
+      // A code was asked for, so the password was right: the code was not.
+      if (code) return { needCode: true, fieldErrors: { code: (await codeTriesLeft(identifier, ip)) ? e.badCode : e.tooManyCodes } };
+      return { error: e.invalidLogin };
     }
     throw error; // signIn signals success by throwing a redirect
   }

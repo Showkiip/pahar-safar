@@ -22,7 +22,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
   const d = t.dashboard;
   const n = d.nav;
-  const staff = isStaff(user.role);
+  // A staff member still setting up two-step sign-in is treated as a traveller by
+  // every page, but the menu shows their real role so they are not offered trips.
+  const role = user.staffRole ?? user.role;
+  const staff = isStaff(role);
   const vendor = user.role === "VENDOR" ? user.vendor : null;
   // Cancellations stop counting after 90 days with no event to mark it, so a vendor
   // with a warning has their record recomputed when they open their work area.
@@ -116,7 +119,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <DashboardFrame
       items={items}
-      user={{ name: user.name, sub: vendor ? vendor.displayName : d.roles[user.role] }}
+      user={{ name: user.name, sub: vendor ? vendor.displayName : d.roles[role] }}
       cta={cta}
       topbar={topbar}
       footer={footer}

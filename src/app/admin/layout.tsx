@@ -5,13 +5,16 @@ import { AdminFrame, type AdminNavItem } from "@/components/admin-frame";
 import { ADMIN_SECTIONS } from "@/components/admin-shell";
 import { prisma } from "@/lib/db";
 import { can, isStaff } from "@/lib/permissions";
-import { getCurrentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { getCurrentUser, TWO_FACTOR_PATH } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 // The admin console frame. It only decides what to show; every admin page and action
 // still checks its own permission, so a layout is never the thing that keeps people out.
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
+  // Staff who have not finished two-step sign-in set it up first.
+  if (user?.twoFactorPending) redirect(TWO_FACTOR_PATH);
   // Signed-out and non-staff visitors get no console; the page itself redirects or 404s.
   if (!user || !isStaff(user.role)) return children;
 

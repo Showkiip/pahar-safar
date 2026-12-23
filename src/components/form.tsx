@@ -48,6 +48,8 @@ export function ActionForm({
     error: hadFieldErrors && !Object.keys(remaining).length ? undefined : submitted.error,
     notice: submitted.notice,
     devLink: submitted.devLink,
+    needCode: submitted.needCode,
+    codes: submitted.codes,
   };
 
   function onEdit(event: FormEvent<HTMLFormElement>) {
@@ -88,6 +90,35 @@ export function ActionForm({
         {children}
       </form>
     </FormContext>
+  );
+}
+
+// Shown only once the server says the next step is needed, such as the authenticator
+// code after a staff password.
+export function WhenCodeNeeded({ children }: { children: ReactNode }) {
+  const { state } = useContext(FormContext);
+  return state.needCode ? <>{children}</> : null;
+}
+
+// The backup codes a two-step step returned, if any, shown in place of the form's fields,
+// with `after` below them (such as "Sign in again").
+export function WhenCodes({ children, after }: { children: ReactNode; after?: ReactNode }) {
+  const { state } = useContext(FormContext);
+  if (!state.codes?.length) return <>{children}</>;
+  const c = t.twoFactor;
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <p className="font-semibold">{c.codesTitle}</p>
+        <p className="mt-1">{c.codesHint}</p>
+      </div>
+      <ol className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-4 font-mono text-sm tracking-wider text-slate-900">
+        {state.codes.map((code) => (
+          <li key={code}>{code}</li>
+        ))}
+      </ol>
+      {after}
+    </div>
   );
 }
 
