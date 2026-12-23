@@ -2,6 +2,7 @@ import { checkCredentials } from "@/lib/credentials";
 import { fail, me, ok } from "@/lib/mobile-api";
 import { mobileUser, startMobileSession } from "@/lib/mobile-session";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { isStaff } from "@/lib/permissions";
 import { t } from "@/lib/strings";
 
 // Sign-in from the app: email or phone and password, answered with a token the app
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
   if (!(await rateLimit(`mobile-login-id:${ip}:${identifier.toLowerCase()}`, 20, 15 * 60))) return fail(429, e.tooMany);
 
   const result = await checkCredentials(identifier, String(body.password ?? ""), ip);
+  // The app has no staff tools and no code step: staff sign in on the website, with
+  // their authenticator code. Asked only once the password is known to be right.
+  if ((!result.ok && result.reason === "needCode") || (result.ok && isStaff(result.user.role))) {
+    return fail(403, t.twoFactor.staffOnApp);
+  }
   if (!result.ok) {
     const message = result.reason === "locked" ? t.mobile.lockedShort : result.reason === "suspended" ? e.suspended : e.invalidLogin;
     return fail(401, message);

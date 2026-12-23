@@ -3,6 +3,7 @@ import { requestTitle } from "@/lib/trip-request-queries";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteUser, reactivateUser, setUserRole, suspendUser, unlockUser, updateUser } from "@/actions/admin";
+import { resetTwoFactorAction } from "@/actions/two-factor";
 import { ActionDialog, QuickAction } from "@/components/admin-actions";
 import { AdminShell } from "@/components/admin-shell";
 import { Avatar, Badge, Callout, DefList, Panel, TONE } from "@/components/admin-ui";
@@ -11,7 +12,7 @@ import { inputClass } from "@/components/ui";
 import { providerLabel } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice } from "@/lib/format";
-import { ASSIGNABLE_ROLES, can } from "@/lib/permissions";
+import { ASSIGNABLE_ROLES, can, isStaff } from "@/lib/permissions";
 import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 import { requestState } from "@/lib/trip-requests";
@@ -222,6 +223,26 @@ export default async function AdminUserPage({ params }: Props) {
               <Badge tone={TONE.role[user.role]}>{a.roles[user.role]}</Badge>
             )}
           </Panel>
+
+          {isStaff(user.role) && (
+            <Panel title={t.twoFactor.resetTitle}>
+              <div className="flex items-center justify-between gap-3">
+                <Badge tone={user.totpEnabledAt ? "green" : "amber"}>{user.totpEnabledAt ? t.twoFactor.resetOn : t.twoFactor.resetOff}</Badge>
+                {user.totpEnabledAt && can(me.role, "users.manageRoles") && !isMe && (
+                  <ActionDialog
+                    action={resetTwoFactorAction.bind(null, user.id)}
+                    variant="button"
+                    tone="danger"
+                    icon="unlock"
+                    label={t.twoFactor.resetButton}
+                    title={t.twoFactor.resetButton}
+                    body={t.twoFactor.resetConfirm}
+                    success={t.twoFactor.resetDone}
+                  />
+                )}
+              </div>
+            </Panel>
+          )}
 
           <Panel title={u.identity}>
             {user.kyc ? (
