@@ -228,8 +228,8 @@ Vendors move up as they earn good reviews. Each level allows more:
 | Level | Listings | Photos per listing | PDFs per listing | New offers per day |
 | --- | --- | --- | --- | --- |
 | New | 3 | 5 | 1 | 10 |
-| Verified | 10 | 8 | 3 | 30 |
-| Top rated | No limit | 8 | 5 | No limit |
+| Verified | 7 | 8 | 3 | 30 |
+| Top rated | 20 | 8 | 5 | No limit |
 
 **Top rated** needs an average rating of 4.7 or more from at least 5 reviews, a
 cancellation rate of 5% or less, and a clean recent cancellation record.

@@ -30,13 +30,14 @@ test("isWorse only fires when standing drops", () => {
 test("new vendors get three listings, verified ten, top rated no limit", () => {
   assert.equal(listingAllowance("NEW", "GOOD", 2).ok, true);
   assert.deepEqual(listingAllowance("NEW", "GOOD", 3), { ok: false, reason: "limit", used: 3, limit: 3 });
-  assert.equal(listingAllowance("VERIFIED", "GOOD", 9).ok, true);
-  assert.equal(listingAllowance("VERIFIED", "GOOD", 10).ok, false);
-  assert.equal(listingAllowance("TOP_RATED", "GOOD", 500).ok, true);
+  assert.equal(listingAllowance("VERIFIED", "GOOD", 6).ok, true);
+  assert.equal(listingAllowance("VERIFIED", "GOOD", 7).ok, false);
+  assert.equal(listingAllowance("TOP_RATED", "GOOD", 19).ok, true);
+  assert.equal(listingAllowance("TOP_RATED", "GOOD", 20).ok, false);
 });
 
 test("restricted vendors cannot add listings but can return edited ones", () => {
-  assert.deepEqual(listingAllowance("TOP_RATED", "RESTRICTED", 0), { ok: false, reason: "standing", used: 0, limit: null });
+  assert.deepEqual(listingAllowance("TOP_RATED", "RESTRICTED", 0), { ok: false, reason: "standing", used: 0, limit: 20 });
   assert.equal(listingAllowance("NEW", "UNDER_REVIEW", 0).ok, false);
   assert.equal(listingAllowance("NEW", "RESTRICTED", 7, true).ok, true);
   // A level drop never takes down a listing that was already published.

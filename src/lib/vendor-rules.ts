@@ -14,8 +14,8 @@ export type LevelLimits = {
 
 export const LEVEL_LIMITS: Record<VendorLevel, LevelLimits> = {
   NEW: { listings: 3, photos: 5, pdfs: 1 },
-  VERIFIED: { listings: 10, photos: 8, pdfs: 3 },
-  TOP_RATED: { listings: null, photos: 8, pdfs: 5 },
+  VERIFIED: { listings: 7, photos: 8, pdfs: 3 },
+  TOP_RATED: { listings: 20, photos: 8, pdfs: 5 },
 };
 
 export const LEVEL_ORDER: VendorLevel[] = ["NEW", "VERIFIED", "TOP_RATED"];

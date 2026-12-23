@@ -679,8 +679,8 @@ const en = {
     columns: { level: "Level", listings: "Listings", photos: "Photos per listing", pdfs: "PDF files per listing" },
     unlimited: "Unlimited",
     howToGrow: {
-      NEW: "Verify your identity to list up to 10 services with more photos and PDFs.",
-      VERIFIED: "Reach Top rated (4.7 stars or more from 5+ reviews, with few cancellations) to list without limit.",
+      NEW: "Verify your identity to list up to 7 services with more photos and PDFs.",
+      VERIFIED: "Reach Top rated (4.7 stars or more from 5+ reviews, with few cancellations) to list up to 20 services.",
       TOP_RATED: "You have the highest level. Keep cancellations low to stay here.",
     },
     blockedTitle: "You can't add another listing right now",
