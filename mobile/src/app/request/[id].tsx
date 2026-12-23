@@ -126,7 +126,7 @@ function TouristScreen({ view, posted, refreshing, refresh, reload }: Props<Tour
       )}
       {action.error ? <Notice tone="error">{action.error}</Notice> : null}
 
-      <RequestDetails request={request} typical={view.typical} />
+      <RequestDetails request={request} typical={view.typical} inDispute={view.booking?.status === "DISPUTED"} />
 
       <Questions questions={view.questions} as="tourist" requestId={request.id} onChange={reload} />
 
@@ -285,6 +285,7 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
       <RequestDetails
         request={request}
         typical={view.typical}
+        inDispute={view.booking?.status === "DISPUTED"}
         footer="The traveller's name and phone are shared once they book your offer."
       />
 

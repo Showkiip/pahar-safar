@@ -5,13 +5,24 @@ import { stateTone } from "./request-card";
 import { colors } from "./theme";
 import { Badge, Card, Muted, Row } from "./ui";
 
-export function RequestDetails({ request, typical, footer }: { request: RequestSummary; typical: string | null; footer?: string }) {
+// `inDispute`: the booked trip was reported, so the pill says so instead of "Booked".
+export function RequestDetails({
+  request,
+  typical,
+  footer,
+  inDispute,
+}: {
+  request: RequestSummary;
+  typical: string | null;
+  footer?: string;
+  inDispute?: boolean;
+}) {
   const left = request.state === "OPEN" ? timeLeft(request.expiresAt) : null;
   return (
     <Card>
       <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
         <Text style={{ flex: 1, fontSize: 20, fontWeight: "700", color: colors.ink }}>{request.title}</Text>
-        <Badge label={request.stateLabel} tone={stateTone(request.state)} />
+        {inDispute ? <Badge label="In dispute" tone="amber" /> : <Badge label={request.stateLabel} tone={stateTone(request.state)} />}
       </View>
       <Row icon="calendar-outline" text={dateRange(request.startDate, request.endDate)} />
       <Row icon="people-outline" text={`${request.people} ${request.people === 1 ? "person" : "people"}`} />
