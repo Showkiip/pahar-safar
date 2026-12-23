@@ -5,12 +5,13 @@ To put it online, see [DEPLOY.md](DEPLOY.md). For everything else (every feature
 
 ## Run it
 
-Needs Node 22+ and Docker. The database is MySQL 8, the same as on Hostinger.
+Needs Node 22+ and MySQL from Homebrew (`brew install mysql`). The database is MySQL, the same as on Hostinger.
+`npm run db:up` starts the project's own MySQL on 127.0.0.1:3308 with its data in `~/.pahar-safar` (no Docker needed; `npm run db:up:docker` still works).
 
 ```bash
 npm install
 cp .env.example .env        # then set AUTH_SECRET: openssl rand -base64 32
-npm run db:up               # MySQL on 127.0.0.1:3308
+npm run db:up               # MySQL on 127.0.0.1:3308 (npm run db:down stops it)
 npm run db:push
 npm run db:seed
 npm run dev                 # http://localhost:3000

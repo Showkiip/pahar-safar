@@ -47,12 +47,16 @@ where the code lives, and how to run, test and deploy it.
 
 ## 1. Run it on your computer
 
-You need **Node 22+** and **Docker** (for the MySQL database).
+You need **Node 22+** and **MySQL from Homebrew** (`brew install mysql`). Docker is no longer needed.
+`npm run db:up` starts the project's own MySQL server on 127.0.0.1:3308, with its data in
+`~/.pahar-safar/mysql`. It does not touch any other MySQL on the machine (for example one on
+port 3306). `npm run db:down` stops it and `npm run db:status` says whether it is running.
+The old Docker setup still works with `npm run db:up:docker`.
 
 ```bash
 npm install
 cp .env.example .env        # then set AUTH_SECRET: openssl rand -base64 32
-npm run db:up               # starts MySQL 8 in Docker on 127.0.0.1:3308
+npm run db:up               # starts the project's MySQL on 127.0.0.1:3308
 npm run db:migrate          # creates the tables
 npm run db:seed             # adds sample vendors, listings and accounts
 npm run dev                 # website on http://localhost:3000
