@@ -520,6 +520,8 @@ model Booking {
 
   @@index([touristId])
   @@index([listingId, status])
+  // Finds trips the vendor marked done that are due to complete on their own.
+  @@index([status, vendorDoneAt])
 }
 
 // A tourist describes a trip and approved vendors send offers. The tourist picks
