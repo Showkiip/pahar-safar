@@ -136,7 +136,7 @@ export function CalendarModal({
                       <Text
                         style={{
                           fontSize: 16,
-                          color: selected ? "#fff" : disabled ? "#c3c7cb" : colors.ink,
+                          color: selected ? "#fff" : disabled ? colors.border : colors.ink,
                           fontWeight: selected ? "700" : "400",
                         }}
                       >

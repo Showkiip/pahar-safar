@@ -86,12 +86,12 @@ function PostRow({
           {required && !value && <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: colors.danger }} />}
         </View>
         {children ?? (
-          <Text style={{ fontSize: 16, color: value ? colors.ink : "#9aa0a6", marginTop: 2 }} numberOfLines={2}>
+          <Text style={{ fontSize: 16, color: value ? colors.ink : colors.placeholder, marginTop: 2 }} numberOfLines={2}>
             {value || placeholder}
           </Text>
         )}
       </View>
-      {onPress && <Ionicons name="chevron-forward" size={20} color="#b0b5ba" />}
+      {onPress && <Ionicons name="chevron-forward" size={20} color={colors.placeholder} />}
     </View>
   );
   return (
@@ -235,7 +235,7 @@ function PostForm({ options }: { options: Options }) {
           placeholder={
             "Where do you want to go? Tell vendors about your trip…\n\ne.g. Family of 4, easy pace, Attabad Lake and local food."
           }
-          placeholderTextColor="#9aa0a6"
+          placeholderTextColor={colors.placeholder}
           textAlignVertical="top"
           accessibilityLabel="Your trip"
           style={{ fontSize: 18, lineHeight: 26, color: colors.ink, minHeight: 150, marginTop: 12, marginBottom: 8, padding: 0 }}
@@ -299,9 +299,9 @@ function PostForm({ options }: { options: Options }) {
               keyboardType="phone-pad"
               autoComplete="tel"
               placeholder="03xx xxxxxxx"
-              placeholderTextColor="#9aa0a6"
+              placeholderTextColor={colors.placeholder}
               accessibilityLabel="Phone"
-              style={{ fontSize: 16, color: colors.ink, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#cfd3d7" }}
+              style={{ fontSize: 16, color: colors.ink, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}
             />
           ) : (
             <Pressable accessibilityRole="button" onPress={() => setEditPhone(true)} style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
@@ -415,7 +415,7 @@ function StepButton({ icon, label, disabled, onPress }: { icon: "add" | "remove"
         height: 48,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: "#cfd3d7",
+        borderColor: colors.border,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: "#fff",

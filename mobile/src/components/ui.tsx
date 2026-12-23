@@ -123,7 +123,7 @@ export function Field({ label, error, hint, style, multiline, ...input }: FieldP
     <View style={{ marginBottom: 16 }}>
       <Label>{label}</Label>
       <TextInput
-        placeholderTextColor="#9aa0a6"
+        placeholderTextColor={colors.placeholder}
         multiline={multiline}
         style={[styles.input, multiline && styles.textarea, error ? { borderColor: colors.danger } : null, style]}
         textAlignVertical={multiline ? "top" : "center"}
@@ -150,16 +150,45 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
-export function Badge({ label, tone = "gray" }: { label: string; tone?: "gray" | "green" | "teal" | "amber" }) {
+export type Tone = "gray" | "green" | "blue" | "amber" | "red";
+
+// A small status pill: green open/confirmed, blue offers, amber waiting, red cancelled, grey done.
+export function Badge({ label, tone = "gray" }: { label: string; tone?: Tone }) {
   const look = {
-    gray: ["#eef0f2", colors.muted],
+    gray: [colors.graySoft, colors.muted],
     green: [colors.greenSoft, colors.green],
-    teal: [colors.accentSoft, colors.accentDark],
+    blue: [colors.accentSoft, colors.lakeDark],
     amber: [colors.amberSoft, colors.amber],
+    red: [colors.dangerSoft, colors.danger],
   }[tone];
   return (
     <View style={{ backgroundColor: look[0], borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, alignSelf: "flex-start" }}>
       <Text style={{ color: look[1], fontSize: 13, fontWeight: "600" }}>{label}</Text>
+    </View>
+  );
+}
+
+// A vendor's or person's initials in a rounded square, in place of a logo.
+export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("") || "?";
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.28,
+        backgroundColor: colors.accentSoft,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text style={{ color: colors.accent, fontWeight: "800", fontSize: size * 0.38 }}>{initials}</Text>
     </View>
   );
 }
@@ -186,7 +215,7 @@ export function SelectRow({
         onPress={onPress}
         style={[styles.input, styles.selectRow, error ? { borderColor: colors.danger } : null]}
       >
-        <Text style={{ fontSize: 16, color: value ? colors.ink : "#9aa0a6", flex: 1 }} numberOfLines={2}>
+        <Text style={{ fontSize: 16, color: value ? colors.ink : colors.placeholder, flex: 1 }} numberOfLines={2}>
           {value || placeholder}
         </Text>
         <Ionicons name="chevron-down" size={20} color={colors.muted} />
@@ -228,7 +257,7 @@ export const styles = StyleSheet.create({
   input: {
     minHeight: 50,
     borderWidth: 1,
-    borderColor: "#cfd3d7",
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -240,7 +269,7 @@ export const styles = StyleSheet.create({
   selectRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   button: { minHeight: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 18 },
   buttonPrimary: { backgroundColor: colors.accent },
-  buttonSecondary: { backgroundColor: "#fff", borderWidth: 1, borderColor: "#cfd3d7" },
+  buttonSecondary: { backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border },
   buttonText: { fontSize: 16, fontWeight: "700" },
   notice: { borderRadius: 12, padding: 14 },
   chip: {
@@ -251,7 +280,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#cfd3d7",
+    borderColor: colors.border,
     backgroundColor: "#fff",
   },
   chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },

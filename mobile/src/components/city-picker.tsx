@@ -62,7 +62,7 @@ export function CityPicker({
             value={query}
             onChangeText={setQuery}
             placeholder="Search a town or area"
-            placeholderTextColor="#9aa0a6"
+            placeholderTextColor={colors.placeholder}
             style={styles.input}
             autoCorrect={false}
           />

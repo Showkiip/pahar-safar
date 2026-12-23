@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { RequestCard } from "@/components/request-card";
+import { offerTone, RequestCard } from "@/components/request-card";
 import { colors } from "@/components/theme";
 import { Badge, Button, Empty, Heading, Loading, Muted, Notice, Screen } from "@/components/ui";
 import { useSession } from "@/lib/session";
@@ -50,7 +50,7 @@ function TouristHome({ data, error, refreshing, refresh, name }: Common & { data
                 <View style={{ marginTop: 10 }}>
                   <Badge
                     label={r.offerCount === 0 ? "No offers yet" : `${r.offerCount} ${r.offerCount === 1 ? "offer" : "offers"}`}
-                    tone={r.offerCount ? "amber" : "gray"}
+                    tone={r.offerCount ? "blue" : "gray"}
                   />
                 </View>
               }
@@ -67,7 +67,7 @@ function VendorHome({ data, error, refreshing, refresh }: Common & { data: Vendo
   const list = tab === "open" ? data.open : data.offered;
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      <View style={{ flexDirection: "row", backgroundColor: "#e9ebed", borderRadius: 12, padding: 4 }}>
+      <View style={{ flexDirection: "row", backgroundColor: colors.graySoft, borderRadius: 12, padding: 4 }}>
         {(
           [
             ["open", `New requests (${data.open.length})`],
@@ -120,7 +120,7 @@ function VendorHome({ data, error, refreshing, refresh }: Common & { data: Vendo
                   </Text>
                   <Badge
                     label={(r as VendorList["offered"][number]).myOffer.statusLabel}
-                    tone={(r as VendorList["offered"][number]).myOffer.status === "ACCEPTED" ? "green" : "gray"}
+                    tone={offerTone((r as VendorList["offered"][number]).myOffer.status)}
                   />
                 </View>
               ) : r.note ? (

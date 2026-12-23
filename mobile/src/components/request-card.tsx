@@ -1,12 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, Text, View } from "react-native";
 import { dateRange, timeLeft } from "@/lib/format";
-import type { RequestSummary } from "@/lib/types";
+import type { OfferStatus, RequestSummary } from "@/lib/types";
 import { colors } from "./theme";
-import { Badge, Row, styles } from "./ui";
+import { Badge, Row, styles, type Tone } from "./ui";
 
-export function stateTone(state: RequestSummary["state"]) {
-  return state === "OPEN" ? "teal" : state === "BOOKED" ? "green" : "gray";
+export function stateTone(state: RequestSummary["state"]): Tone {
+  return state === "OPEN" || state === "BOOKED" ? "green" : "gray";
+}
+
+// Sent offers are blue, the chosen one green, the rest grey.
+export function offerTone(status: OfferStatus): Tone {
+  return status === "ACTIVE" ? "blue" : status === "ACCEPTED" ? "green" : "gray";
 }
 
 // One request in a list. `extra` shows under the details, such as an offer count.
@@ -29,7 +34,7 @@ export function RequestCard({ request, onPress, extra }: { request: RequestSumma
       {left && <Row icon="time-outline" text={`Taking offers · ${left}`} />}
       {extra}
       <View style={{ position: "absolute", right: 12, bottom: 14 }}>
-        <Ionicons name="chevron-forward" size={20} color="#b0b5ba" />
+        <Ionicons name="chevron-forward" size={20} color={colors.placeholder} />
       </View>
     </Pressable>
   );

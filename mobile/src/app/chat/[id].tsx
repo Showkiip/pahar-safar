@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius } from "@/components/theme";
-import { Loading, Muted, Notice, Screen } from "@/components/ui";
+import { offerTone } from "@/components/request-card";
+import { Badge, Loading, Muted, Notice, Screen } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { chatTime } from "@/lib/chat";
 import { useSession } from "@/lib/session";
@@ -92,7 +93,7 @@ export default function ChatScreen() {
     >
       <Stack.Screen options={{ title: chat.other }} />
 
-      {/* The trip this chat is about, always in view. */}
+      {/* The trip this chat is about, always in view: dates and people, the price and where the offer stands. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`About this trip: ${about?.title ?? chat.title}. Open the request.`}
@@ -102,30 +103,27 @@ export default function ChatScreen() {
           borderBottomWidth: 1,
           borderColor: colors.line,
           paddingHorizontal: 16,
-          paddingVertical: 10,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
+          paddingTop: 10,
+          paddingBottom: 12,
         })}
       >
-        <Ionicons name="map-outline" size={22} color={colors.accentDark} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 11, fontWeight: "700", color: colors.muted, letterSpacing: 0.5 }}>ABOUT THIS TRIP</Text>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
-            {about?.title ?? chat.title}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
+            {about ? about.dates : chat.title}
           </Text>
-          {about ? (
-            <Text style={{ fontSize: 13, color: colors.muted }} numberOfLines={3}>
-              {[about.dates, about.people === 1 ? "1 person" : `${about.people} people`, about.budget && `Budget ${about.budget}`]
-                .filter(Boolean)
-                .join(" · ")}
-              {about.offer ? `\nOffer ${about.offer.price} · ${about.offer.status}` : ""}
-            </Text>
-          ) : (
-            <Muted>{chat.subtitle}</Muted>
-          )}
+          {about?.offer && <Text style={{ fontSize: 15, fontWeight: "800", color: colors.accent }}>{about.offer.price}</Text>}
+          {about && <Ionicons name="chevron-forward" size={18} color={colors.muted} />}
         </View>
-        {about && <Ionicons name="chevron-forward" size={20} color={colors.muted} />}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 }}>
+          {about?.offer ? (
+            <Badge label={about.offer.status} tone={offerTone(about.offer.code)} />
+          ) : about ? (
+            <Badge label="Enquiry" tone="amber" />
+          ) : null}
+          <Text style={{ flex: 1, fontSize: 13, color: colors.muted }} numberOfLines={1}>
+            {about ? [about.people === 1 ? "1 person" : `${about.people} people`, about.title].join(" · ") : chat.subtitle}
+          </Text>
+        </View>
       </Pressable>
 
       <ScrollView
@@ -240,7 +238,7 @@ function Bubble({ message }: { message: ChatMessage }) {
             {`📎 ${a.name} (open on the website)`}
           </Text>
         ))}
-        <Text style={{ fontSize: 11, marginTop: 2, textAlign: "right", color: mine ? "#d7efec" : colors.muted }}>{chatTime(message.createdAt)}</Text>
+        <Text style={{ fontSize: 11, marginTop: 2, textAlign: "right", color: mine ? "#c9d8e8" : colors.muted }}>{chatTime(message.createdAt)}</Text>
       </View>
     </View>
   );

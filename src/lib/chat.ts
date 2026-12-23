@@ -1,4 +1,4 @@
-import type { ConversationKind } from "@prisma/client";
+import type { ConversationKind, OfferStatus } from "@prisma/client";
 import { prisma } from "./db";
 import { formatDate, formatPrice } from "./format";
 import { asChatAttachments } from "./chat-attachments";
@@ -35,7 +35,7 @@ export type ChatAbout = {
   dates: string;
   people: number;
   budget: string | null;
-  offer: { price: string; status: string } | null;
+  offer: { price: string; status: string; code: OfferStatus } | null;
 };
 
 export function requestChatRef(requestId: string, vendorId: string) {
@@ -91,7 +91,7 @@ async function requestChatContext(refId: string): Promise<ChatContext | null> {
       dates: `${formatDate(request.startDate)} – ${formatDate(request.endDate)}`,
       people: request.people,
       budget: request.budget ? formatPrice(request.budget) : null,
-      offer: offer && offer.status !== "WITHDRAWN" ? { price: formatPrice(offer.price), status: t.requests.offerStatus[offer.status] } : null,
+      offer: offer && offer.status !== "WITHDRAWN" ? { price: formatPrice(offer.price), status: t.requests.offerStatus[offer.status], code: offer.status } : null,
     },
     vendorUserId: vendor.userId,
     vendorHasOffer: offer?.status === "ACTIVE" || offer?.status === "ACCEPTED",

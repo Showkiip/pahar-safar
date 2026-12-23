@@ -6,7 +6,8 @@ import { ItineraryPdfButton } from "@/components/itinerary-pdf";
 import { Questions } from "@/components/questions";
 import { RequestDetails } from "@/components/request-details";
 import { colors } from "@/components/theme";
-import { Badge, Button, Card, Empty, Heading, Loading, Muted, Notice, Screen } from "@/components/ui";
+import { offerTone } from "@/components/request-card";
+import { Avatar, Badge, Button, Card, Empty, Heading, Loading, Muted, Notice, Screen } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { openRequestChat } from "@/lib/chat";
 import { confirm } from "@/lib/confirm";
@@ -175,61 +176,84 @@ function OfferCard({
   onMessage: () => void;
 }) {
   const [showPlan, setShowPlan] = useState(false);
-  const facts = [
-    offer.level,
-    offer.rating !== null ? `★ ${offer.rating.toFixed(1)} (${offer.reviewCount})` : null,
-    offer.respondsIn ? `Replies in ${offer.respondsIn}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const chosen = offer.status === "ACCEPTED";
   return (
-    <Card style={offer.status === "ACCEPTED" ? { borderColor: colors.accent, borderWidth: 2 } : undefined}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+    <Card style={chosen ? { borderColor: colors.green, borderWidth: 2 } : undefined}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Avatar name={offer.vendorName} />
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 17, fontWeight: "700", color: colors.ink }}>{offer.vendorName}</Text>
-          <Muted>{facts}</Muted>
+          <Text style={{ fontSize: 17, fontWeight: "700", color: colors.ink }} numberOfLines={2}>
+            {offer.vendorName}
+          </Text>
+          <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }} numberOfLines={2}>
+            {offer.level}
+            {offer.rating !== null && (
+              <>
+                {" · "}
+                <Text style={{ color: colors.sunDark, fontWeight: "700" }}>{`★ ${offer.rating.toFixed(1)}`}</Text>
+                {` (${offer.reviewCount} ${offer.reviewCount === 1 ? "review" : "reviews"})`}
+              </>
+            )}
+          </Text>
         </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Text style={{ fontSize: 22, fontWeight: "800", color: colors.ink }}>{offer.priceLabel}</Text>
-          {offer.status !== "ACTIVE" && <Badge label={offer.statusLabel} tone={offer.status === "ACCEPTED" ? "green" : "gray"} />}
+        <View style={{ alignItems: "flex-end", gap: 4 }}>
+          <Text style={{ fontSize: 20, fontWeight: "800", color: colors.accent }}>{offer.priceLabel}</Text>
+          {offer.status !== "ACTIVE" && <Badge label={offer.statusLabel} tone={offerTone(offer.status)} />}
         </View>
       </View>
-      <Muted style={{ marginTop: 6 }}>{offer.listingTitle ? `For: ${offer.listingTitle}` : "Custom offer for your trip"}</Muted>
-      <Text style={{ fontSize: 15, color: colors.ink, marginTop: 10, lineHeight: 22 }}>{offer.note}</Text>
-      {offer.itinerary && (
-        <View style={{ marginTop: 10 }}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setShowPlan((v) => !v)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40 }}
-          >
-            <Ionicons name={showPlan ? "chevron-down" : "chevron-forward"} size={18} color={colors.accentDark} />
-            <Text style={{ fontSize: 15, fontWeight: "700", color: colors.accentDark }}>
-              {showPlan ? "Hide day-by-day plan" : "See day-by-day plan"}
-            </Text>
-          </Pressable>
-          {showPlan && (
-            <View style={{ backgroundColor: colors.bg, borderRadius: 10, padding: 12 }}>
-              <Text style={{ fontSize: 15, color: colors.ink, lineHeight: 23 }}>{offer.itinerary}</Text>
-            </View>
-          )}
+
+      <Text style={{ fontSize: 15, color: colors.ink, marginTop: 12, lineHeight: 22 }}>{offer.note}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
+        <Meta icon="pricetag-outline" text={offer.listingTitle ? offer.listingTitle : "Custom offer for your trip"} />
+        {offer.respondsIn ? <Meta icon="time-outline" text={`Replies in ${offer.respondsIn}`} /> : null}
+      </View>
+
+      {showPlan && offer.itinerary && (
+        <View style={{ backgroundColor: colors.bg, borderRadius: 10, padding: 12, marginTop: 12 }}>
+          <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted, marginBottom: 6 }}>DAY-BY-DAY PLAN</Text>
+          <Text style={{ fontSize: 15, color: colors.ink, lineHeight: 23 }}>{offer.itinerary}</Text>
         </View>
       )}
       {offer.itineraryPdf && <ItineraryPdfButton pdf={offer.itineraryPdf} />}
-      {offer.canAccept && (
-        <Button title="Book this offer" icon="checkmark-circle" onPress={onAccept} loading={busy} style={{ marginTop: 12 }} />
+
+      {(offer.itinerary || offer.canMessage) && (
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+          {offer.itinerary && (
+            <Button
+              title={showPlan ? "Hide plan" : "View plan"}
+              variant="secondary"
+              icon="map-outline"
+              onPress={() => setShowPlan((v) => !v)}
+              style={{ flex: 1, paddingHorizontal: 10 }}
+            />
+          )}
+          {offer.canMessage && (
+            <Button
+              title="Chat"
+              variant="secondary"
+              icon="chatbubble-ellipses-outline"
+              onPress={onMessage}
+              loading={chatBusy}
+              style={{ flex: 1, paddingHorizontal: 10 }}
+            />
+          )}
+        </View>
       )}
-      {offer.canMessage && (
-        <Button
-          title={`Message ${offer.vendorName}`}
-          variant="secondary"
-          icon="chatbubble-ellipses-outline"
-          onPress={onMessage}
-          loading={chatBusy}
-          style={{ marginTop: 8 }}
-        />
+      {offer.canAccept && (
+        <Button title="Book this offer" icon="checkmark-circle" onPress={onAccept} loading={busy} style={{ marginTop: 8 }} />
       )}
     </Card>
+  );
+}
+
+function Meta({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>["name"]; text: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" }}>
+      <Ionicons name={icon} size={15} color={colors.lakeDark} />
+      <Text style={{ fontSize: 13, color: colors.muted, flexShrink: 1 }} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -264,7 +288,7 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
         <Card>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Heading>Your offer</Heading>
-            <Badge label={myOffer.statusLabel} tone={myOffer.status === "ACCEPTED" ? "green" : "gray"} />
+            <Badge label={myOffer.statusLabel} tone={offerTone(myOffer.status)} />
           </View>
           <Text style={{ fontSize: 24, fontWeight: "800", color: colors.ink, marginTop: 4 }}>{myOffer.priceLabel}</Text>
           <Text style={{ fontSize: 15, color: colors.ink, marginTop: 8, lineHeight: 22 }}>{myOffer.note}</Text>

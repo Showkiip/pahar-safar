@@ -153,7 +153,7 @@ export type ChatAbout = {
   dates: string;
   people: number;
   budget: string | null;
-  offer: { price: string; status: string } | null;
+  offer: { price: string; status: string; code: OfferStatus } | null;
 };
 
 export type ChatView = {

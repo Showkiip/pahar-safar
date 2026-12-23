@@ -34,7 +34,7 @@ export default function Account() {
           </View>
         </View>
         <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-          <Badge label={vendor ? "Vendor" : "Traveller"} tone="teal" />
+          <Badge label={vendor ? "Vendor" : "Traveller"} tone="blue" />
           {vendor && <Badge label={vendor.approved ? "Approved" : "Waiting for approval"} tone={vendor.approved ? "green" : "amber"} />}
         </View>
       </Card>
