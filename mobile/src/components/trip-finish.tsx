@@ -112,9 +112,10 @@ function ReportProblem({ bookingId, onChanged }: { bookingId: string; onChanged:
         error={fieldErrors.reason}
       />
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} style={{ flex: 1 }} />
-        <Button title="Send report" variant="danger" icon="send" onPress={() => post(`/bookings/${bookingId}/report`, { reason })} loading={busy} style={{ flex: 1 }} />
+      {/* Stacked full width, like the buttons above, so each label stays on one line on small phones. */}
+      <View style={{ gap: 8 }}>
+        <Button title="Send report" variant="danger" icon="send" onPress={() => post(`/bookings/${bookingId}/report`, { reason })} loading={busy} />
+        <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} />
       </View>
     </View>
   );
