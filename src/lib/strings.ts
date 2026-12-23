@@ -493,13 +493,13 @@ const en = {
     tabRequests: "Trip requests",
     createListing: "Create listing",
     noListings: "You have no listings yet.",
-    submitted: "Submitted. An admin will review your listing before it goes live.",
+    submitted: "Published! Your listing is live. If your account is still waiting for approval, it goes live as soon as your account is approved.",
     edit: "Edit",
     continue: "Continue",
     view: "View",
-    editWarning: "Saving changes to a live listing takes it offline until an admin approves it again.",
+    editWarning: "Saving changes to a live listing takes it offline until you publish it again on the last step.",
     statusDraft: "Draft",
-    statusPending: "Pending approval",
+    statusPending: "Waiting for account approval",
     statusLive: "Live",
     rejected: "Needs changes",
     verification: {
@@ -541,7 +541,7 @@ const en = {
     noData: "None yet",
     colImpressions: "Impressions",
     colClicks: "Clicks",
-    tabs: { live: "Active", pending: "Pending approval", changes: "Requires modification", draft: "Draft" },
+    tabs: { live: "Active", pending: "Waiting for account approval", changes: "Requires modification", draft: "Draft" },
     colListing: "Listing",
     colPrice: "Starting at",
     colBookings: "Bookings",
@@ -689,7 +689,7 @@ const en = {
     verifyCta: "Verify your identity",
     backToListings: "Back to my listings",
     submitBlocked: (limit: number) =>
-      `Your level allows ${limit} listings live or waiting for approval. Pause or finish another listing first, or move up a level.`,
+      `Your level allows ${limit} live or waiting listings. Pause or finish another listing first, or move up a level.`,
   },
   standing: {
     title: "Cancellation record",
@@ -1030,7 +1030,7 @@ const en = {
     payoutBankHint: "24-character IBAN starting with PK",
     payoutWalletPlaceholder: "03001234567",
     payoutBankPlaceholder: "PK36SCBL0000001123456702",
-    publish: "Submit for approval",
+    publish: "Publish listing",
     docTypes: {
       CNIC: "CNIC photo",
       LICENSE: "License",
@@ -1425,7 +1425,7 @@ const en = {
       suspendTitle: "Suspend this vendor?",
       rejectBody: "Their listings leave the site and they see your reason.",
       reinstateTitle: "Reinstate this vendor?",
-      reinstateBody: "They become verified again. Listings need approval before going live.",
+      reinstateBody: "They become verified again. They can publish their listings again."
     },
     kycAdmin: {
       title: "Identity check",

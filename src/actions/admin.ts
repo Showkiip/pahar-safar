@@ -3,6 +3,7 @@
 import { Prisma, type Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { publishWaitingListings } from "@/lib/listing-publish";
 import type { FormState } from "@/lib/form";
 import { normalizePhone } from "@/lib/format";
 import { refreshListingRating, refreshVendor } from "@/lib/metrics";
@@ -36,6 +37,8 @@ export async function approveVendor(vendorId: string): Promise<FormState> {
   if (!count) return { error: a.stale };
   await refreshVendor(vendorId); // sets level from NEW to VERIFIED
   await notifyVendorAccount(vendorId, "vendorApproved");
+  // Listings need no staff check: the ones published while waiting go live now.
+  await publishWaitingListings(vendorId);
   revalidatePath("/", "layout");
   return {};
 }

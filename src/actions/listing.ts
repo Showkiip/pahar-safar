@@ -29,7 +29,6 @@ import {
   type Extra,
   type ListingFile,
 } from "@/lib/listing-content";
-import { notifyAdmins } from "@/lib/notifications";
 import { requireVendor } from "@/lib/session";
 import {
   UploadError,
@@ -42,6 +41,7 @@ import {
   validatePdfs,
 } from "@/lib/storage";
 import { t } from "@/lib/strings";
+import { publishListing } from "@/lib/listing-publish";
 import { canCreateListing, listingsInUse } from "@/lib/vendor-status";
 import { LEVEL_LIMITS, listingAllowance, photoLimit } from "@/lib/vendor-rules";
 import { randomBytes } from "node:crypto";
@@ -410,7 +410,9 @@ export async function submitForApproval(listingId: string, _: FormState, fd: For
     prisma.listing.update({ where: { id: listingId }, data: { status: "PENDING", rejectionReason: null } }),
   ]);
 
-  await notifyAdmins("approvalNeeded", { listing: listing.title }, "/admin/listings", "listings.review");
+  // No staff check: an approved vendor's listing goes live now; otherwise it waits for
+  // the vendor's account approval.
+  const live = await publishListing(listingId);
   revalidatePath("/", "layout");
-  redirect("/vendor/listings?tab=pending&submitted=1");
+  redirect(live ? "/vendor/listings?tab=live&submitted=1" : "/vendor/listings?tab=pending&submitted=1");
 }
