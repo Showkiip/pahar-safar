@@ -49,8 +49,11 @@ In hPanel:
 2. **Connect a domain**: choose your domain, or **Continue with temporary domain** to
    try it first.
 3. **Deploy your web app** → **Import your Git repository** → **Connect with GitHub**,
-   authorise, and pick `pahar-safar`. Use the `main` branch. Every push to `main` then
-   redeploys the site.
+   authorise, and pick `pahar-safar`. Use the **`production`** branch, not `main`. Hostinger
+   redeploys whenever `production` changes, and that happens only when you press **Release
+   to production** in GitHub (see "Updating the site later"). Before the first release,
+   create the branch once: on GitHub, open the branch menu on the Code tab, type
+   `production` and choose **Create branch production from main**.
 4. **Build and output settings**:
    - Framework preset: **Next.js**
    - Build Node version: **22**
@@ -71,6 +74,7 @@ In the same setup screen (or later under **Environment variables**), add:
 | `STORAGE_DIR` | An absolute folder **outside** your domain folder, e.g. `/home/u123456789/pahar-storage` |
 | `SMTP_URL` | **Required.** People confirm their email and reset passwords through emailed links. See below |
 | `EMAIL_FROM` | e.g. `Pahar Safar <no-reply@paharsafar.com>`, the same mailbox as in `SMTP_URL` |
+| `CHECK_MIGRATIONS` | `1`. A safety net: the build stops if the database is missing a migration, so new code does not go live against an old database |
 
 **Email (SMTP).** Your Business plan includes email. In hPanel open **Emails**, create a
 mailbox such as `no-reply@yourdomain.com`, then set:
@@ -125,11 +129,19 @@ If it is gone, uploads need cloud storage (for example Cloudflare R2). Only
 
 ## Updating the site later
 
-- Code changes: push to `main` and Hostinger redeploys.
-- Database changes (a change to `prisma/schema.prisma`): create a migration locally
-  with `npx prisma migrate dev --name what-changed`, then run
-  `DATABASE_URL="<live database>" npm run db:migrate` **before** pushing (your IP must be
-  allowed under **Remote MySQL**).
+Merging into `main` does not change the live site. To release:
+
+1. **Back up** the live database, and check that the backup opens. See the deploy checklist in
+   [docs/GUIDE.md](docs/GUIDE.md#24-deploying).
+2. **Migrate:** `DATABASE_URL="<live database>" npm run db:migrate` from your computer. Your IP must
+   be allowed under **Remote MySQL**. Migrations only add things, so the old code keeps working.
+3. **Release:** on GitHub, open **Actions → Release to production → Run workflow**. Tick both boxes
+   and press **Run workflow**. It checks that CI passed, then moves `production` to the latest
+   `main`, and Hostinger builds and restarts the site.
+4. **Smoke test** the live site (checklist step 4).
+
+If you forget step 2, the build stops at `check-migrations` (as long as `CHECK_MIGRATIONS=1`
+is set), so the new code does not go live. Run the migration, then press the button again.
 
 ## Limits worth knowing on shared hosting
 
