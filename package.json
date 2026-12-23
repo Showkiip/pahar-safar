@@ -13,9 +13,9 @@
     "db:status": "sh scripts/local-mysql.sh status",
     "db:up:docker": "docker compose up -d --wait",
     "db:push": "prisma db push",
-    "db:seed": "prisma db seed",
-    "db:seed:blog": "tsx --env-file=.env prisma/seed-blog.ts",
-    "db:reset": "prisma db push --force-reset && prisma db seed",
+    "db:seed": "tsx --env-file-if-exists=.env prisma/dev-only.ts \"The seed\" && prisma db seed",
+    "db:seed:blog": "tsx --env-file-if-exists=.env prisma/dev-only.ts \"Adding sample articles\" && tsx --env-file=.env prisma/seed-blog.ts",
+    "db:reset": "tsx --env-file-if-exists=.env prisma/dev-only.ts \"Resetting the database\" && prisma db push --force-reset && prisma db seed",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:setup": "tsx prisma/setup.ts"

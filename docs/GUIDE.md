@@ -62,8 +62,10 @@ npm run db:seed             # adds sample vendors, listings and accounts
 npm run dev                 # website on http://localhost:3000
 ```
 
-`db:seed` wipes every table first. It refuses to run against a database that is not on
-your computer.
+`db:seed` wipes every table first. `db:seed`, `db:seed:blog` and `db:reset` only run against
+the local development database (127.0.0.1 or localhost **on port 3308**) and never with
+`NODE_ENV=production`. Production on Hostinger may also be `localhost`, but on port 3306, so it
+is refused. `db:reset` checks this before it wipes anything.
 
 To run the mobile app as well:
 

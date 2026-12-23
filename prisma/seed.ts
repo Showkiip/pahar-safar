@@ -2,16 +2,14 @@ import { PrismaClient, type CategoryKey, type Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { assertDevDatabase } from "../src/lib/dev-database";
 import { qualifiesTopRated, rankScore } from "../src/lib/ranking";
 import { BASE, ensureBaseData } from "./base-data";
 import { seedBlog } from "./seed-blog";
 
 // Sample data for development. It wipes every table, so it refuses to touch
 // anything but a local database.
-const url = process.env.DATABASE_URL ?? "";
-if (process.env.NODE_ENV === "production" || !/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
-  throw new Error("Seed only runs against a local development database.");
-}
+assertDevDatabase("The seed");
 
 const prisma = new PrismaClient();
 const STORAGE = path.resolve(process.env.STORAGE_DIR ?? "./storage");

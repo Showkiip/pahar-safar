@@ -35,7 +35,7 @@ All use the password `password123`.
 | Tourist, waiting for review           | `hira@paharsafar.test`      |
 
 Seed data is fictional: vendors, reviews and the mountain illustrations used as
-photos. `db:seed` wipes every table and refuses to run against a non-local database.
+photos. `db:seed` wipes every table and only runs against the local dev database on port 3308 (never production).
 
 ## Where things are
 
