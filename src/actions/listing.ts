@@ -19,8 +19,16 @@ import {
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { normalizePhone, slugify } from "@/lib/format";
-import { asFaqs, asRawExtras, asRequirements, parseJsonField, type Extra } from "@/lib/listing-content";
-import { notifyAdmins } from "@/lib/notifications";
+import {
+  asFaqs,
+  asListingFiles,
+  asRawExtras,
+  asRequirements,
+  parseJsonField,
+  pdfName,
+  type Extra,
+  type ListingFile,
+} from "@/lib/listing-content";
 import { requireVendor } from "@/lib/session";
 import {
   UploadError,
@@ -30,8 +38,12 @@ import {
   storePublicImage,
   validateDocument,
   validateImages,
+  validatePdfs,
 } from "@/lib/storage";
 import { t } from "@/lib/strings";
+import { publishListing } from "@/lib/listing-publish";
+import { canCreateListing, listingsInUse } from "@/lib/vendor-status";
+import { LEVEL_LIMITS, listingAllowance, photoLimit } from "@/lib/vendor-rules";
 import { randomBytes } from "node:crypto";
 
 const e = t.wizard.errors;
@@ -44,7 +56,7 @@ const EXTRA_NAME = /^[\p{L}\p{N} ,.&'()\/-]{3,40}$/u;
 
 async function ownedListing(id: string, vendorId: string) {
   const listing = await prisma.listing.findUnique({ where: { id }, include: { category: true } });
-  if (!listing || listing.vendorId !== vendorId) notFound();
+  if (!listing || listing.vendorId !== vendorId || listing.status === "CUSTOM") notFound();
   return listing;
 }
 
@@ -65,8 +77,16 @@ function files(fd: FormData, name: string) {
   return fd.getAll(name).filter((v): v is File => v instanceof File && v.size > 0);
 }
 
+function limitError(allowance: { ok: false; reason: "limit" | "standing"; limit: number | null }) {
+  return allowance.reason === "standing" ? t.limits.restricted : t.limits.full(allowance.limit ?? 0);
+}
+
 export async function saveOverview(listingId: string | null, _: FormState, fd: FormData): Promise<FormState> {
   const vendor = await requireVendor();
+  if (!listingId) {
+    const allowance = await canCreateListing(vendor);
+    if (!allowance.ok) return { error: limitError(allowance) };
+  }
   const fieldErrors: Record<string, string> = {};
 
   const title = String(fd.get("title") ?? "").trim().replace(/\s+/g, " ");
@@ -249,7 +269,8 @@ export async function saveRequirements(listingId: string, _: FormState, fd: Form
 export async function saveGallery(listingId: string, _: FormState, fd: FormData): Promise<FormState> {
   const vendor = await requireVendor();
   const listing = await ownedListing(listingId, vendor.id);
-  const maxPhotos = configFor(listing.category.key).maxPhotos;
+  const maxPhotos = photoLimit(vendor.level, configFor(listing.category.key).maxPhotos);
+  const maxPdfs = LEVEL_LIMITS[vendor.level].pdfs;
 
   const fieldErrors: Record<string, string> = {};
   // Only photos already on this listing can be kept, never an arbitrary URL.
@@ -258,7 +279,26 @@ export async function saveGallery(listingId: string, _: FormState, fd: FormData)
   const newFiles = files(fd, "photos");
   const totalPhotos = keep.length + newFiles.length;
   if (totalPhotos < 1) fieldErrors.photos = e.photosMin;
-  if (totalPhotos > maxPhotos) fieldErrors.photos = e.photosMax(maxPhotos);
+  // After a level drop, photos already on the listing may stay, but no more are added.
+  if (totalPhotos > maxPhotos && (newFiles.length || totalPhotos > listing.photos.length)) {
+    fieldErrors.photos = e.photosMax(maxPhotos);
+  }
+
+  const currentPdfs = asListingFiles(listing.files);
+  const requestedKeepPdfs = new Set(fd.getAll("keepFiles").map(String));
+  const keepPdfs = currentPdfs.filter((f) => requestedKeepPdfs.has(f.url));
+  const newPdfs = files(fd, "pdfs");
+  if (newPdfs.length && keepPdfs.length + newPdfs.length > maxPdfs) fieldErrors.pdfs = e.pdfsMax(maxPdfs);
+
+  let inspectedPdfs: Awaited<ReturnType<typeof validatePdfs>> = [];
+  if (!fieldErrors.pdfs && newPdfs.length) {
+    try {
+      inspectedPdfs = await validatePdfs(newPdfs);
+    } catch (error) {
+      if (!(error instanceof UploadError)) throw error;
+      fieldErrors.pdfs = error.message;
+    }
+  }
 
   let inspected: Awaited<ReturnType<typeof validateImages>> = [];
   if (!fieldErrors.photos) {
@@ -272,11 +312,19 @@ export async function saveGallery(listingId: string, _: FormState, fd: FormData)
   if (Object.keys(fieldErrors).length) return { fieldErrors, error: t.common.fixErrors };
 
   const added = await Promise.all(inspected.map((item) => storePublicImage(item, "listings")));
+  const addedPdfs: ListingFile[] = await Promise.all(
+    inspectedPdfs.map(async (item, i) => ({
+      url: await storePublicImage(item, "listing-files"),
+      name: pdfName(newPdfs[i].name),
+      size: item.buffer.length,
+    })),
+  );
   await prisma.listing.update({
     where: { id: listingId },
-    data: { photos: [...keep, ...added], ...afterSave(5, listing.draftStep) },
+    data: { photos: [...keep, ...added], files: [...keepPdfs, ...addedPdfs], ...afterSave(5, listing.draftStep) },
   });
   await Promise.all(listing.photos.filter((p) => !keep.includes(p)).map(deletePublicFile));
+  await Promise.all(currentPdfs.filter((f) => !keepPdfs.includes(f)).map((f) => deletePublicFile(f.url)));
   done(listing, 5, fd);
 }
 
@@ -285,6 +333,17 @@ export async function submitForApproval(listingId: string, _: FormState, fd: For
   const listing = await ownedListing(listingId, vendor.id);
   const config = configFor(listing.category.key);
   const steps = t.wizard.steps;
+
+  // A listing that was live before is not new, so a level drop never blocks its return.
+  const allowance = listingAllowance(
+    vendor.level,
+    vendor.cancelStanding,
+    await listingsInUse(vendor.id, listingId),
+    listing.publishedAt !== null,
+  );
+  if (!allowance.ok) {
+    return { error: allowance.reason === "standing" ? t.limits.restricted : t.limits.submitBlocked(allowance.limit ?? 0) };
+  }
 
   const basic = await prisma.package.findFirst({ where: { listingId, tier: "BASIC", active: true } });
   if (!basic) return { error: e.incomplete(steps[1]) };
@@ -346,13 +405,14 @@ export async function submitForApproval(listingId: string, _: FormState, fd: For
         phone,
         payoutMethod: payoutMethod as "JAZZCASH" | "EASYPAISA" | "BANK",
         payoutAccount,
-        ...(vendor.verificationStatus !== "APPROVED" && { verificationStatus: "PENDING", verificationNote: null }),
       },
     }),
     prisma.listing.update({ where: { id: listingId }, data: { status: "PENDING", rejectionReason: null } }),
   ]);
 
-  await notifyAdmins("approvalNeeded", { listing: listing.title }, "/admin/listings");
+  // No staff check: an approved vendor's listing goes live now; otherwise it waits for
+  // the vendor's account approval.
+  const live = await publishListing(listingId);
   revalidatePath("/", "layout");
-  redirect("/vendor/listings?tab=pending&submitted=1");
+  redirect(live ? "/vendor/listings?tab=live&submitted=1" : "/vendor/listings?tab=pending&submitted=1");
 }

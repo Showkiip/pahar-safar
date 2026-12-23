@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { DocumentType, Package, PackageTier } from "@prisma/client";
+import type { DocumentType, Package, PackageTier, VendorLevel } from "@prisma/client";
 import type { ReactNode } from "react";
 import { saveDescription, saveGallery, saveOverview, savePricing, saveRequirements, submitForApproval } from "@/actions/listing";
 import {
@@ -12,7 +12,8 @@ import {
   type ActiveCategoryKey,
   type FieldValues,
 } from "@/lib/categories";
-import { asExtras, asFaqs, asRequirements } from "@/lib/listing-content";
+import { asExtras, asFaqs, asListingFiles, asRequirements } from "@/lib/listing-content";
+import { LEVEL_LIMITS, photoLimit } from "@/lib/vendor-rules";
 import { t } from "@/lib/strings";
 import { ActionForm, CheckGroup, RowLayout, SelectInput, SubmitButton, TextArea, TextInput } from "./form";
 import { DescriptionEditor } from "./description-editor";
@@ -21,6 +22,7 @@ import { FaqEditor } from "./faq-editor";
 import { LocationPicker, type LocationNode } from "./location-picker";
 import { OverviewFields } from "./overview-fields";
 import { PayoutFields } from "./payout-fields";
+import { PdfPicker } from "./pdf-picker";
 import { FileInput, PhotoGallery } from "./photo-picker";
 import { PricingTable, type TierValues } from "./pricing-table";
 import { RequirementsEditor } from "./requirements-editor";
@@ -189,6 +191,7 @@ export function PricingStep({
         defs={config.packageFields}
         initialOffer={active.length !== 1}
         unitLabel={t.units[config.unit].per}
+        nameIdeas={w.nameIdeas[categoryKey]}
       />
       <ExtrasEditor presets={config.extras} initial={asExtras(extras)} unitLabel={t.units[config.unit].per} />
       <Actions label={w.saveContinue} />
@@ -250,8 +253,19 @@ export function RequirementsStep({ listing }: { listing: { id: string; requireme
   );
 }
 
-export function GalleryStep({ listing, categoryKey }: { listing: { id: string; photos: string[] }; categoryKey: ActiveCategoryKey }) {
-  const max = CATEGORY_CONFIG[categoryKey].maxPhotos;
+export function GalleryStep({
+  listing,
+  categoryKey,
+  level,
+}: {
+  listing: { id: string; photos: string[]; files: unknown };
+  categoryKey: ActiveCategoryKey;
+  level: VendorLevel;
+}) {
+  const categoryMax = CATEGORY_CONFIG[categoryKey].maxPhotos;
+  // A listing may hold more photos than the level allows after a level drop; they stay.
+  const max = Math.max(photoLimit(level, categoryMax), listing.photos.length);
+  const maxPdfs = LEVEL_LIMITS[level].pdfs;
   return (
     <ActionForm id={FORM_ID} action={saveGallery.bind(null, listing.id)} className="space-y-6">
       <div>
@@ -264,6 +278,17 @@ export function GalleryStep({ listing, categoryKey }: { listing: { id: string; p
         <p className="mb-6 mt-1 text-sm text-muted">{w.imagesIntro}</p>
         <PhotoGallery name="photos" existing={listing.photos} accept={IMAGE_TYPES} max={max} />
       </div>
+      <div className="border-t border-gray-300 pt-6">
+        <h2 className="text-lg font-semibold text-gray-700">{w.pdfsTitle(maxPdfs)}</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">{w.pdfsIntro}</p>
+        <PdfPicker name="pdfs" existing={asListingFiles(listing.files)} max={maxPdfs} />
+      </div>
+      {level !== "TOP_RATED" && (
+        <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
+          {w.levelLimit(t.levels[level])}{" "}
+          <Link href="/vendor" className="font-semibold text-accent hover:underline">{t.limits.title}</Link>
+        </p>
+      )}
       <Actions label={w.saveContinue} />
     </ActionForm>
   );
@@ -276,6 +301,7 @@ export function VerificationStep({
   phone,
   payoutMethod,
   payoutAccount,
+  vendorApproved,
 }: {
   listingId: string;
   categoryKey: ActiveCategoryKey;
@@ -283,6 +309,7 @@ export function VerificationStep({
   phone: string;
   payoutMethod: string;
   payoutAccount: string;
+  vendorApproved: boolean;
 }) {
   const config = CATEGORY_CONFIG[categoryKey];
   const docs = [
@@ -294,6 +321,12 @@ export function VerificationStep({
       <div className={cardClass}>
         <h1 className="text-xl font-semibold">{w.verifyTitle}</h1>
         <p className="mb-8 mt-1 text-sm text-muted">{w.docPrivacy}</p>
+        {!vendorApproved && (
+          <p className="-mt-4 mb-8 rounded bg-amber-50 p-3 text-sm text-amber-900">
+            {w.kycFirst}{" "}
+            <Link href="/verification" className="font-semibold underline">{t.kyc.start}</Link>
+          </p>
+        )}
         <RowLayout>
           {docs.map(({ type, optional }) => (
             <FileInput

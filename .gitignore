@@ -5,3 +5,6 @@ storage
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Word/Office lock files
+~$*

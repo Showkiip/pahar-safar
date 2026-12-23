@@ -3,13 +3,13 @@ import { AdminShell } from "@/components/admin-shell";
 import { BreakdownBars, CountTile, Funnel, ListingTable, MoneyTile, RangeChips, RateTile, SeriesChart } from "@/components/analytics-panels";
 import { getAnalytics, getGrowth } from "@/lib/analytics";
 import { parseRange } from "@/lib/analytics-core";
-import { requireRole } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.analytics.title, robots: { index: false } };
 
 export default async function AdminAnalyticsPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
-  await requireRole("ADMIN", "/admin/analytics");
+  await requirePermission("analytics.view", "/admin/analytics");
   const range = parseRange((await searchParams).range);
   const a = t.analytics;
   const [data, growth] = await Promise.all([getAnalytics(range), getGrowth(range)]);

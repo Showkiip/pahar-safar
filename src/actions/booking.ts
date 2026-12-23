@@ -1,15 +1,17 @@
 "use server";
 
 import type { BookingStatus, Prisma } from "@prisma/client";
-import { Prisma as PrismaRuntime } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory, peopleLimit, type FieldValues } from "@/lib/categories";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
-import { normalizePhone, parseDateInput, toDateString, todayInPakistan } from "@/lib/format";
+import { normalizePhone, parseDateInput, todayInPakistan } from "@/lib/format";
 import { asExtras, asRequirements, extraAmount, type BookedExtra, type BookingAnswer } from "@/lib/listing-content";
-import { refreshListingRating, refreshVendor } from "@/lib/metrics";
+import { refreshAfterCancellation } from "@/lib/cancellations";
+import { refreshVendor } from "@/lib/metrics";
+import { confirmCompletedFor, markDoneFor, reviewFor } from "@/lib/booking-done-service";
 import { notify, notifyTourist, notifyVendorOf } from "@/lib/notifications";
 import { requireUser, requireVendor } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -28,6 +30,8 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
   });
   if (!listing || listing.status !== "LIVE" || !isActiveCategory(listing.category.key)) return { error: e.unavailable };
   if (user.vendor?.id === listing.vendorId) return { error: e.own };
+  if (!user.emailVerifiedAt) return { error: t.auth.verifyNeeded };
+  if (!canTransact(kycState(user.kyc))) return { error: t.kyc.needed };
 
   const fieldErrors: Record<string, string> = {};
   const pkg = listing.packages.find((p) => p.id === fd.get("packageId"));
@@ -138,6 +142,7 @@ export async function declineBooking(id: string): Promise<FormState> {
   const moved = await transition({ id, listing: { vendorId: vendor.id } }, ["REQUESTED"], {
     status: "CANCELLED",
     cancelledBy: "VENDOR",
+    cancelledAt: new Date(),
     respondedAt: new Date(),
   });
   if (moved) await notifyTourist(id, "bookingDeclined");
@@ -149,9 +154,14 @@ export async function vendorCancelBooking(id: string): Promise<FormState> {
   const moved = await transition({ id, listing: { vendorId: vendor.id } }, ["CONFIRMED"], {
     status: "CANCELLED",
     cancelledBy: "VENDOR",
+    cancelledAt: new Date(),
   });
-  if (moved) await notifyTourist(id, "bookingCancelledByVendor");
-  return finishVendorAction(vendor.id, moved);
+  if (!moved) return { error: e.stale };
+  await notifyTourist(id, "bookingCancelledByVendor");
+  // Cancelling a confirmed booking counts against the vendor's record.
+  await refreshAfterCancellation(vendor.id);
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function touristCancelBooking(id: string): Promise<FormState> {
@@ -159,6 +169,7 @@ export async function touristCancelBooking(id: string): Promise<FormState> {
   const moved = await transition({ id, touristId: user.id }, ["REQUESTED", "CONFIRMED"], {
     status: "CANCELLED",
     cancelledBy: "TOURIST",
+    cancelledAt: new Date(),
   });
   if (!moved) return { error: e.stale };
   await notifyVendorOf(id, "bookingCancelledByTourist", { name: user.name });
@@ -166,46 +177,25 @@ export async function touristCancelBooking(id: string): Promise<FormState> {
   return {};
 }
 
-// Either side can complete a finished trip, so a vendor cannot block a review
-// by never marking the booking complete.
-export async function completeBooking(id: string): Promise<FormState> {
-  const user = await requireUser("/bookings");
-  const booking = await prisma.booking.findUnique({ where: { id }, include: { listing: true } });
-  const isParty = booking && (booking.touristId === user.id || booking.listing.vendorId === user.vendor?.id);
-  if (!isParty) return { error: e.stale };
-  if (toDateString(booking.endDate) > todayInPakistan()) return { error: e.tooEarly };
+// Finishing a trip takes both sides: the vendor marks it done, the traveller confirms.
+// The traveller can confirm without waiting, so a vendor cannot block a review.
+export async function markBookingDone(id: string): Promise<FormState> {
+  const vendor = await requireVendor();
+  const result = await markDoneFor(vendor.id, id);
+  if (!result.error) revalidatePath("/", "layout");
+  return result;
+}
 
-  const moved = await transition({ id }, ["CONFIRMED"], { status: "COMPLETED" });
-  if (!moved) return { error: e.stale };
-  if (booking.touristId !== user.id) await notifyTourist(id, "bookingCompleted");
-  revalidatePath("/", "layout");
-  return {};
+export async function confirmBookingCompleted(id: string): Promise<FormState> {
+  const user = await requireUser("/bookings");
+  const result = await confirmCompletedFor({ id: user.id, name: user.name }, id);
+  if (!result.error) revalidatePath("/", "layout");
+  return result;
 }
 
 export async function submitReview(bookingId: string, _: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/bookings");
-  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
-  if (!booking || booking.touristId !== user.id || booking.status !== "COMPLETED") return { error: e.notCompleted };
-
-  const rating = Number(fd.get("rating"));
-  const text = String(fd.get("text") ?? "").trim();
-  const fieldErrors: Record<string, string> = {};
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) fieldErrors.rating = e.rating;
-  if (text.length < 10) fieldErrors.text = e.reviewText;
-  if (Object.keys(fieldErrors).length) return { fieldErrors };
-
-  try {
-    await prisma.review.create({
-      data: { bookingId, listingId: booking.listingId, authorId: user.id, rating, text: text.slice(0, 2000) },
-    });
-  } catch (error) {
-    if (error instanceof PrismaRuntime.PrismaClientKnownRequestError && error.code === "P2002") {
-      return { error: e.alreadyReviewed };
-    }
-    throw error;
-  }
-  await refreshListingRating(booking.listingId);
-  await notifyVendorOf(bookingId, "reviewReceived", { name: user.name, rating: String(rating) });
-  revalidatePath("/", "layout");
-  return {};
+  const result = await reviewFor({ id: user.id, name: user.name }, bookingId, fd);
+  if (!result.error && !result.fieldErrors) revalidatePath("/", "layout");
+  return result;
 }

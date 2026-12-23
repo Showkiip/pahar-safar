@@ -52,10 +52,10 @@ export function FaqEditor({ initial }: { initial: Faq[] }) {
           const isOpen = open === item.key || hasError;
           return (
             <div key={item.key} className="border border-gray-300 bg-white">
-              <div className="flex items-center gap-2 pl-4">
-                <div className="flex flex-col text-xs leading-none text-muted">
-                  <button type="button" aria-label={w.moveUp} disabled={index === 0} onClick={() => move(index, -1)} className="p-0.5 disabled:opacity-30">▲</button>
-                  <button type="button" aria-label={w.moveDown} disabled={index === items.length - 1} onClick={() => move(index, 1)} className="p-0.5 disabled:opacity-30">▼</button>
+              <div className="flex items-center gap-1 pl-2">
+                <div className="flex flex-col text-sm leading-none text-muted">
+                  <button type="button" aria-label={w.moveUp} disabled={index === 0} onClick={() => move(index, -1)} className="flex h-8 w-10 items-center justify-center hover:text-ink disabled:opacity-30">▲</button>
+                  <button type="button" aria-label={w.moveDown} disabled={index === items.length - 1} onClick={() => move(index, 1)} className="flex h-8 w-10 items-center justify-center hover:text-ink disabled:opacity-30">▼</button>
                 </div>
                 <button
                   type="button"

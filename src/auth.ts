@@ -1,9 +1,8 @@
-import bcrypt from "bcryptjs";
 import type { Role } from "@prisma/client";
 import NextAuth, { type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import { checkCredentials } from "@/lib/credentials";
 import { prisma } from "@/lib/db";
-import { normalizeIdentifier } from "@/lib/format";
 
 declare module "next-auth" {
   interface User {
@@ -11,22 +10,20 @@ declare module "next-auth" {
   }
   interface Session {
     user: { id: string; role: Role } & DefaultSession["user"];
+    // When this sign-in happened, so sessions from before a password change can be refused.
+    authAt: number;
   }
 }
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: 14 * 24 * 3600 },
   pages: { signIn: "/login" },
   providers: [
     Credentials({
       credentials: { identifier: {}, password: {} },
       async authorize(credentials) {
-        const where = normalizeIdentifier(String(credentials?.identifier ?? ""));
-        const password = String(credentials?.password ?? "");
-        if (!where || !password) return null;
-        const user = await prisma.user.findUnique({ where: "email" in where ? { email: where.email } : { phone: where.phone } });
-        if (!user || !(await bcrypt.compare(password, user.passwordHash))) return null;
-        return { id: user.id, name: user.name, email: user.email, role: user.role };
+        const result = await checkCredentials(String(credentials?.identifier ?? ""), String(credentials?.password ?? ""));
+        return result.ok ? result.user : null;
       },
     }),
   ],
@@ -35,6 +32,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       if (user) {
         token.uid = user.id;
         token.role = user.role;
+        token.authAt = Date.now();
       } else if (trigger === "update" && typeof token.uid === "string") {
         // The update payload can come from the browser, so re-read the role.
         const fresh = await prisma.user.findUnique({ where: { id: token.uid }, select: { role: true } });
@@ -45,6 +43,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     session({ session, token }) {
       session.user.id = token.uid as string;
       session.user.role = token.role as Role;
+      session.authAt = typeof token.authAt === "number" ? token.authAt : 0;
       return session;
     },
   },

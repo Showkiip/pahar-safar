@@ -1,12 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-  --color-accent: #0f766e;
-  --color-accent-dark: #115e59;
-  --color-accent-soft: #e6f4f2;
-  --color-ink: #1f2328;
-  --color-muted: #5f646b;
-  --color-line: #e4e5e7;
+  /* "Mountain Blue": deep lake navy for actions, lake blue for details,
+     warm sunlight amber for highlights such as ratings. */
+  --color-accent: #1e3a5f;
+  --color-accent-dark: #152b47;
+  --color-accent-soft: #e4eef5;
+  --color-lake: #4a96ad;
+  --color-lake-dark: #2c6f86;
+  --color-sun: #eba94f;
+  --color-sun-dark: #9a5b0c;
+  --color-ink: #1a2230;
+  --color-muted: #5b6573;
+  --color-line: #e2e8ee;
   --color-danger: #b42318;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -18,10 +24,19 @@ html {
 
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: var(--color-ink);
+  accent-color: var(--color-accent);
 }
 
 button,
 summary {
   cursor: pointer;
+}
+
+@layer base {
+  /* Grid cells default to min-width: auto, so one wide table or long word would
+     stretch the whole page on phones. Let them shrink; a utility like min-w-[560px]
+     still wins because utilities come after base. */
+  .grid > * {
+    min-width: 0;
+  }
 }

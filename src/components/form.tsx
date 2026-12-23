@@ -46,6 +46,8 @@ export function ActionForm({
   const state: FormState = {
     fieldErrors: remaining,
     error: hadFieldErrors && !Object.keys(remaining).length ? undefined : submitted.error,
+    notice: submitted.notice,
+    devLink: submitted.devLink,
   };
 
   function onEdit(event: FormEvent<HTMLFormElement>) {
@@ -66,8 +68,21 @@ export function ActionForm({
     <FormContext value={{ state, pending }}>
       <form id={id} onSubmit={onSubmit} onChange={onEdit} className={className} noValidate>
         {state.error && (
-          <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-danger">
+          <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
             {state.error}
+          </p>
+        )}
+        {state.notice && (
+          <p role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
+            {state.notice}
+          </p>
+        )}
+        {state.devLink && (
+          <p className="mb-3 break-all rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {t.auth.devLink}{" "}
+            <a href={state.devLink} className="font-semibold underline">
+              {state.devLink}
+            </a>
           </p>
         )}
         {children}
@@ -82,11 +97,14 @@ export function FieldError({ name }: { name: string }) {
   return message ? <p className="mt-1 text-sm text-danger">{message}</p> : null;
 }
 
-// Fields inside render with the label and help on the left, input on the right.
+// Fields inside render with the label and help on the left and the input on the
+// right, but only when the form itself is wide enough (a container query, so the
+// sidebar and tips panel are taken into account). Narrower, the label sits on top
+// and the input gets the full width.
 export function RowLayout({ children }: { children: ReactNode }) {
   return (
     <RowContext value={true}>
-      <div className="space-y-9">{children}</div>
+      <div className="@container space-y-9">{children}</div>
     </RowContext>
   );
 }
@@ -105,7 +123,7 @@ export function RowFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-2 md:grid-cols-[230px_minmax(0,1fr)] md:gap-10">
+    <div className="grid gap-3 @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-10">
       <div>
         <label htmlFor={name} className="block text-base font-semibold">
           {label}
@@ -142,12 +160,12 @@ export function Field({
   }
   return (
     <div>
-      <label htmlFor={name} className="mb-1 block text-sm font-medium">
+      <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-slate-800">
         {label}
         <Mark mark={mark} />
       </label>
       {children}
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-slate-500">{hint}</p>}
       <FieldError name={name} />
     </div>
   );
@@ -273,8 +291,8 @@ export function CheckGroup({
     <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {options.map((o) => (
-          <label key={o.value} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name={name} value={o.value} defaultChecked={selected.includes(o.value)} />
+          <label key={o.value} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+            <input type="checkbox" className="h-4 w-4" name={name} value={o.value} defaultChecked={selected.includes(o.value)} />
             {o.label}
           </label>
         ))}
@@ -286,7 +304,7 @@ export function CheckGroup({
   if (isRow) return <RowFrame label={label} hint={hint} mark={mark}>{boxes}</RowFrame>;
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium">
+      <legend className="mb-1.5 text-sm font-medium text-slate-800">
         {label}
         <Mark mark={mark} />
       </legend>

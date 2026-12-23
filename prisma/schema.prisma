@@ -3,20 +3,38 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
+// MODERATOR is staff who review identity checks, listings and reviews but cannot
+// manage users, vendors or the blog. Permissions per role are in src/lib/permissions.ts.
 enum Role {
   TOURIST
   VENDOR
+  MODERATOR
   ADMIN
+}
+
+enum AuthTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
 }
 
 enum VendorLevel {
   NEW
   VERIFIED
   TOP_RATED
+}
+
+// How a vendor stands after cancelling confirmed bookings in the last 90 days. The
+// rules are in src/lib/vendor-rules.ts.
+enum CancelStanding {
+  GOOD
+  WARNING
+  FINAL_WARNING
+  RESTRICTED
+  UNDER_REVIEW
 }
 
 enum VerificationStatus {
@@ -53,10 +71,22 @@ enum CategoryKey {
   ACTIVITY
 }
 
+// CUSTOM is a hidden listing, one per vendor, that holds offers sent without one of
+// their own listings (complete tours, or a vendor with no listing in that city yet).
+// It never appears in search, the listing pages or the listing limit.
 enum ListingStatus {
   DRAFT
   PENDING
   LIVE
+  CUSTOM
+}
+
+// The hotel standard a tourist wants on a complete tour.
+enum StayLevel {
+  BUDGET
+  STANDARD
+  COMFORT
+  LUXURY
 }
 
 enum PackageTier {
@@ -87,6 +117,55 @@ enum PostTopic {
 enum BookingActor {
   TOURIST
   VENDOR
+  ADMIN
+}
+
+// A company is a registered business (hotel, agency, operator, transport firm). An
+// individual is a person working on their own, who can also work with companies.
+enum AccountKind {
+  INDIVIDUAL
+  COMPANY
+}
+
+// Which types fit which kind is decided in src/lib/accounts.ts.
+enum ProviderType {
+  HOTEL
+  TRAVEL_AGENCY
+  TOUR_OPERATOR
+  TRANSPORT
+  GUIDE
+  DRIVER
+}
+
+enum IdType {
+  CNIC
+  PASSPORT
+}
+
+enum KycDocType {
+  ID_FRONT
+  ID_BACK
+  SELFIE
+  BUSINESS_REGISTRATION
+  TOURISM_LICENSE
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  ENDED
+}
+
+enum MembershipSide {
+  COMPANY
+  MEMBER
+}
+
+enum MemberRole {
+  GUIDE
+  DRIVER
+  TOUR_OPERATOR
+  STAFF
 }
 
 // A request past its expiresAt is shown as expired while still OPEN, so no
@@ -106,20 +185,113 @@ enum OfferStatus {
 }
 
 model User {
-  id             String         @id @default(cuid())
-  name           String
-  email          String?        @unique
-  phone          String?        @unique
-  passwordHash   String
-  role           Role           @default(TOURIST)
+  id                String               @id @default(cuid())
+  name              String
+  email             String?              @unique
+  phone             String?              @unique
+  passwordHash      String
+  role              Role                 @default(TOURIST)
+  emailVerifiedAt   DateTime?
+  // Sessions started before this are no longer accepted.
+  passwordChangedAt DateTime?
+  // Set by "sign out of all devices"; sessions started before it are refused too.
+  sessionsRevokedAt DateTime?
+  // Wrong passwords in a row; the account is locked for a while after too many.
+  failedLogins      Int                  @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  // A suspended person cannot sign in. Their bookings and reviews stay for the record.
+  suspendedAt       DateTime?
+  suspendedReason   String?              @db.Text
   // Off means in-app only: no WhatsApp or email.
-  notifyExternal Boolean        @default(true)
-  createdAt      DateTime       @default(now())
-  vendor         Vendor?
-  bookings       Booking[]
-  reviews        Review[]
-  notifications  Notification[]
-  tripRequests   TripRequest[]
+  notifyExternal    Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  vendor            Vendor?
+  bookings          Booking[]
+  reviews           Review[]
+  notifications     Notification[]
+  tripRequests      TripRequest[]
+  kyc               Kyc?
+  authTokens        AuthToken[]
+  conversations     ConversationMember[]
+  messages          Message[]
+  mobileSessions    MobileSession[]
+}
+
+// Single-use links sent by email. Only a SHA-256 hash of the token is stored, so a
+// database leak does not let anyone use the links.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([userId, type])
+}
+
+// A sign-in from the mobile app. The app keeps the token; only its SHA-256 hash is
+// stored. Ends at expiresAt, on sign-out, or when the password changes.
+model MobileSession {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique @db.Char(64)
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Counts attempts per key (such as "login-ip:1.2.3.4") inside a time window.
+model RateLimit {
+  key     String   @id @db.Char(64)
+  count   Int
+  resetAt DateTime
+}
+
+// Identity check for every account. No row means not submitted. For a vendor, approving
+// this also approves the vendor, so there is one review, not two.
+model Kyc {
+  id                   String             @id @default(cuid())
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status               VerificationStatus @default(PENDING)
+  note                 String?            @db.Text
+  legalName            String
+  idType               IdType
+  // CNIC as 13 digits, passport in capitals without spaces.
+  idNumber             String
+  nationality          String
+  dateOfBirth          DateTime           @db.Date
+  // Company accounts only.
+  businessLegalName    String?
+  registrationNumber   String?
+  tourismLicenseNumber String?
+  businessAddress      String?            @db.Text
+  submittedAt          DateTime           @default(now())
+  reviewedAt           DateTime?
+  documents            KycDocument[]
+
+  @@index([status, submittedAt])
+  @@index([idType, idNumber])
+}
+
+// Stored in the private file area, served only through the admin route.
+model KycDocument {
+  id          String     @id @default(cuid())
+  kycId       String
+  kyc         Kyc        @relation(fields: [kycId], references: [id], onDelete: Cascade)
+  type        KycDocType
+  storageKey  String
+  contentType String
+  createdAt   DateTime   @default(now())
+
+  @@index([kycId])
 }
 
 // Stores a message type and its values, not finished text, so it can be shown in
@@ -130,12 +302,12 @@ model Notification {
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   type            String
   params          Json      @default("{}")
-  link            String
+  link            String    @db.Text
   readAt          DateTime?
   // NONE until a send is attempted, then SENT, FAILED or SKIPPED.
   deliveryStatus  String    @default("NONE")
   deliveryChannel String?
-  deliveryError   String?
+  deliveryError   String?   @db.Text
   createdAt       DateTime  @default(now())
 
   @@index([userId, readAt])
@@ -143,24 +315,54 @@ model Notification {
 }
 
 model Vendor {
-  id                 String             @id @default(cuid())
-  userId             String             @unique
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  displayName        String
-  phone              String?
-  level              VendorLevel        @default(NEW)
-  verificationStatus VerificationStatus @default(UNSUBMITTED)
-  verificationNote   String?
-  payoutMethod       PayoutMethod?
-  payoutAccount      String?
-  avgResponseMins    Int?
-  cancellationRate   Float              @default(0)
-  createdAt          DateTime           @default(now())
-  listings           Listing[]
-  documents          VendorDocument[]
-  offers             Offer[]
+  id                  String             @id @default(cuid())
+  userId              String             @unique
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName         String
+  kind                AccountKind        @default(INDIVIDUAL)
+  // Empty for accounts made before account types existed.
+  providerType        ProviderType?
+  phone               String?
+  level               VendorLevel        @default(NEW)
+  verificationStatus  VerificationStatus @default(UNSUBMITTED)
+  verificationNote    String?            @db.Text
+  payoutMethod        PayoutMethod?
+  payoutAccount       String?
+  avgResponseMins     Int?
+  cancellationRate    Float              @default(0)
+  // Confirmed bookings this vendor cancelled in the last 90 days, and what that means.
+  recentCancellations Int                @default(0)
+  cancelStanding      CancelStanding     @default(GOOD)
+  createdAt           DateTime           @default(now())
+  listings            Listing[]
+  documents           VendorDocument[]
+  offers              Offer[]
+  questions           RequestQuestion[]
+  members             Membership[]       @relation("CompanyMembers")
+  memberships         Membership[]       @relation("MemberOf")
 
   @@index([verificationStatus])
+  @@index([kind, verificationStatus])
+}
+
+// Links an individual (guide, driver, operator) to a company they work with. One side
+// asks and the other confirms, so nobody can claim a company on their own. A person
+// can work with several companies.
+model Membership {
+  id          String           @id @default(cuid())
+  companyId   String
+  company     Vendor           @relation("CompanyMembers", fields: [companyId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      Vendor           @relation("MemberOf", fields: [memberId], references: [id], onDelete: Cascade)
+  role        MemberRole
+  status      MembershipStatus @default(PENDING)
+  requestedBy MembershipSide
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([companyId, memberId])
+  @@index([memberId, status])
+  @@index([companyId, status])
 }
 
 // Kept out of the public file area: served only through the admin route.
@@ -215,9 +417,11 @@ model Listing {
   locationId         String
   location           Location           @relation(fields: [locationId], references: [id])
   title              String
-  description        String?
-  tags               String[]
-  photos             String[]
+  description        String?            @db.Text
+  tags               Json               @default("[]")
+  photos             Json               @default("[]")
+  // Public PDFs such as a brochure or itinerary: [{ url, name, size }].
+  files              Json               @default("[]")
   // Category-specific fields, shaped by src/lib/categories.ts.
   attributes         Json               @default("{}")
   faqs               Json               @default("[]")
@@ -225,15 +429,18 @@ model Listing {
   extras             Json               @default("[]")
   impressions        Int                @default(0)
   clicks             Int                @default(0)
-  languages          String[]
-  cancellationPolicy String?
+  languages          Json               @default("[]")
+  cancellationPolicy String?            @db.Text
   status             ListingStatus      @default(DRAFT)
-  rejectionReason    String?
+  rejectionReason    String?            @db.Text
   draftStep          Int                @default(1)
   startingPrice      Int?
   ratingAvg          Float              @default(0)
   reviewCount        Int                @default(0)
   rankScore          Float              @default(0)
+  // First approval. A listing that was live once is not a new listing, so the
+  // listing limit does not apply when it comes back from an edit.
+  publishedAt        DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   packages           Package[]
@@ -268,7 +475,7 @@ model Package {
   tier      PackageTier
   name      String
   price     Int
-  details   String
+  details   String      @db.Text
   fields    Json        @default("{}")
   // A removed tier that already has bookings is hidden instead of deleted.
   active    Boolean     @default(true)
@@ -292,7 +499,7 @@ model Booking {
   endDate      DateTime      @db.Date
   people       Int
   contactPhone String
-  message      String?
+  message      String?       @db.Text
   answers      Json          @default("[]")
   extras       Json          @default("[]")
   extrasTotal  Int           @default(0)
@@ -301,13 +508,20 @@ model Booking {
   totalPrice   Int
   status       BookingStatus @default(REQUESTED)
   cancelledBy  BookingActor?
+  cancelReason String?       @db.Text
+  cancelledAt  DateTime?
   respondedAt  DateTime?
   confirmedAt  DateTime?
+  // When the vendor said the trip is done. The traveller then confirms it, or it
+  // completes on its own a few days later.
+  vendorDoneAt DateTime?
   createdAt    DateTime      @default(now())
   review       Review?
 
   @@index([touristId])
   @@index([listingId, status])
+  // Finds trips the vendor marked done that are due to complete on their own.
+  @@index([status, vendorDoneAt])
 }
 
 // A tourist describes a trip and approved vendors send offers. The tourist picks
@@ -318,24 +532,48 @@ model TripRequest {
   tourist      User              @relation(fields: [touristId], references: [id], onDelete: Cascade)
   categoryId   String
   category     Category          @relation(fields: [categoryId], references: [id])
-  // Always a CITY, so vendors anywhere in it can offer.
+  // A CITY for one service. For a complete tour (category TOUR_PACKAGE) it is the
+  // REGION, and the cities to visit are in places.
   locationId   String
   location     Location          @relation(fields: [locationId], references: [id])
+  // Complete tours only: city ids in visiting order, and the services wanted
+  // ("STAY", "TRANSPORT", "GUIDE").
+  places       Json              @default("[]")
+  services     Json              @default("[]")
+  stayLevel    StayLevel?
   startDate    DateTime          @db.Date
   endDate      DateTime          @db.Date
   people       Int
   budget       Int?
-  note         String
+  note         String            @db.Text
   // Shared with a vendor only once their offer is accepted.
   contactPhone String
   status       TripRequestStatus @default(OPEN)
   expiresAt    DateTime
   createdAt    DateTime          @default(now())
   offers       Offer[]
+  questions    RequestQuestion[]
 
   @@index([touristId, createdAt])
   @@index([status, expiresAt])
   @@index([categoryId, locationId, status])
+}
+
+// A vendor asks the tourist something before sending a price. Every vendor who can
+// see the request sees the question and answer, without the asker's name.
+model RequestQuestion {
+  id         String      @id @default(cuid())
+  requestId  String
+  request    TripRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  vendorId   String
+  vendor     Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  question   String      @db.Text
+  answer     String?     @db.Text
+  answeredAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@index([requestId, createdAt])
+  @@index([vendorId])
 }
 
 model Offer {
@@ -349,7 +587,11 @@ model Offer {
   listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
   // Total for the whole trip.
   price     Int
-  note      String
+  note      String      @db.Text
+  // Day-by-day plan, required on complete tours: typed, or a PDF, or both.
+  itinerary String?     @db.Text
+  // The PDF plan in the private file area: { key, name, size }.
+  itineraryFile Json?
   status    OfferStatus @default(ACTIVE)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
@@ -365,14 +607,15 @@ model Post {
   id              String     @id @default(cuid())
   slug            String     @unique
   title           String
-  excerpt         String     @default("")
-  body            String     @default("")
+  excerpt         String     @default("") @db.VarChar(500)
+  // No default: MySQL does not allow one on TEXT, and every save sets it.
+  body            String     @db.Text
   topic           PostTopic
   authorName      String
   coverPhoto      String?
-  coverAlt        String?
+  coverAlt        String?    @db.Text
   metaTitle       String?
-  metaDescription String?
+  metaDescription String?    @db.Text
   readingMinutes  Int        @default(1)
   status          PostStatus @default(DRAFT)
   publishedAt     DateTime?
@@ -397,10 +640,63 @@ model Review {
   authorId  String
   author    User     @relation(fields: [authorId], references: [id])
   rating    Int
-  text      String
+  text      String   @db.Text
   // Hidden reviews stay on record but leave the page and the rating.
   hidden    Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@index([listingId, createdAt])
+}
+
+// A conversation is about one booking, one offer or one team link, so there is never
+// more than one thread for the same thing.
+enum ConversationKind {
+  BOOKING
+  // Older chats about one offer. New ones use REQUEST.
+  OFFER
+  TEAM
+  // A traveller and one vendor about a trip request, before and after an offer.
+  // refId is "<requestId>.<vendorId>".
+  REQUEST
+}
+
+model Conversation {
+  id            String               @id @default(cuid())
+  kind          ConversationKind
+  // The booking, offer or membership id, or "<requestId>.<vendorId>".
+  refId         String
+  lastMessageAt DateTime             @default(now())
+  createdAt     DateTime             @default(now())
+  members       ConversationMember[]
+  messages      Message[]
+
+  @@unique([kind, refId])
+  @@index([lastMessageAt])
+}
+
+model ConversationMember {
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadAt     DateTime?
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+// Attachments are photos and PDFs in the private file area, served only to members:
+// [{ key, name, type, size }].
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body           String       @db.Text
+  attachments    Json         @default("[]")
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
 }

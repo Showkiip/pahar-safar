@@ -16,7 +16,8 @@ export const cardSelect = {
   vendor: { select: { displayName: true, level: true } },
 } satisfies Prisma.ListingSelect;
 
-export type ListingCardData = Prisma.ListingGetPayload<{ select: typeof cardSelect }>;
+// Photos are read back as a list by the client in db.ts.
+export type ListingCardData = Omit<Prisma.ListingGetPayload<{ select: typeof cardSelect }>, "photos"> & { photos: string[] };
 
 export type SearchFilters = {
   q?: string;
@@ -69,11 +70,11 @@ export function buildWhere(filters: SearchFilters): Prisma.ListingWhereInput {
     }
     and.push({
       OR: [
-        { title: { contains: token, mode: "insensitive" } },
-        { description: { contains: token, mode: "insensitive" } },
-        { tags: { has: token } },
+        { title: { contains: token } },
+        { description: { contains: token } },
+        { tags: { array_contains: [token] } },
         { location: { path: { contains: token } } },
-        { vendor: { displayName: { contains: token, mode: "insensitive" } } },
+        { vendor: { displayName: { contains: token } } },
       ],
     });
   }

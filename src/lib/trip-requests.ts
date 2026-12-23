@@ -1,15 +1,69 @@
 // Rules for trip requests and vendor offers, shared by the server actions, the pages
 // and the tests. Kept free of database code so it can be tested directly.
 
+import type { CategoryKey, ProviderType, VendorLevel, VerificationStatus } from "@prisma/client";
+
 export const MAX_OPEN_REQUESTS = 3;
+// Until an admin approves the identity check, a tourist can have one request open, so
+// a fake account cannot fill vendors' lists.
+export const MAX_OPEN_REQUESTS_UNVERIFIED = 1;
+// New requests per Pakistan day, so closing and reposting cannot become spam.
+export const MAX_REQUESTS_PER_DAY = 5;
+// New offers a vendor can send per Pakistan day, by level; null means no limit.
+// Changing an offer already sent does not count.
+export const DAILY_OFFERS: Record<VendorLevel, number | null> = { NEW: 10, VERIFIED: 30, TOP_RATED: null };
 export const MAX_OFFERS_PER_REQUEST = 8;
+
+// One offer per vendor per request, final once sent: there is no second offer and no
+// edit, not even after the vendor withdraws it.
+export function canSendOffer(existing: { status: string } | null | undefined) {
+  return !existing;
+}
 export const REQUEST_OPEN_HOURS = 72;
+// Complete tours take longer to plan and price, so they stay open longer.
+export const TOUR_OPEN_HOURS = 120;
 export const MAX_PEOPLE = 50;
 export const MIN_PRICE = 500;
 export const MAX_PRICE = 5_000_000;
 export const NOTE_MIN = 10;
 export const REQUEST_NOTE_MAX = 1000;
 export const OFFER_NOTE_MAX = 600;
+
+// Complete tours.
+export const TOUR_SERVICES = ["STAY", "TRANSPORT", "GUIDE"] as const;
+export type TourService = (typeof TOUR_SERVICES)[number];
+export const STAY_LEVELS = ["BUDGET", "STANDARD", "COMFORT", "LUXURY"] as const;
+export const MAX_TOUR_PLACES = 6;
+export const MAX_TOUR_DAYS = 30;
+export const ITINERARY_MIN = 30;
+export const ITINERARY_MAX = 3000;
+
+// Questions vendors ask before sending a price.
+export const QUESTION_MIN = 5;
+export const QUESTION_MAX = 300;
+export const ANSWER_MAX = 600;
+export const MAX_QUESTIONS_PER_VENDOR = 3;
+
+// Request types a vendor may answer because of what kind of business they are, even
+// without a matching listing. A vendor with a live listing in the request's city and
+// category can always answer it as well.
+const ANSWERS: Record<ProviderType, CategoryKey[]> = {
+  HOTEL: ["STAY"],
+  TRANSPORT: ["TRANSPORT"],
+  DRIVER: ["TRANSPORT"],
+  GUIDE: ["GUIDE", "TOUR_PACKAGE"],
+  TOUR_OPERATOR: ["GUIDE", "TRANSPORT", "TOUR_PACKAGE"],
+  TRAVEL_AGENCY: ["STAY", "TRANSPORT", "GUIDE", "TOUR_PACKAGE"],
+};
+
+export function requestKindsFor(providerType: ProviderType | null): CategoryKey[] {
+  return providerType ? ANSWERS[providerType] : [];
+}
+
+// Calendar days of a trip, counting both the first and the last day.
+export function tripDays(startDate: string, endDate: string) {
+  return Math.round((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000) + 1;
+}
 
 const HOUR = 3_600_000;
 // Pakistan has no daylight saving, so midnight there is always 19:00 UTC the day before.
@@ -21,10 +75,34 @@ export function tripStartsAt(startDate: Date | string): Date {
   return new Date(new Date(`${day}T00:00:00Z`).getTime() - PAKISTAN_OFFSET_HOURS * HOUR);
 }
 
+// Midnight in Pakistan at the start of the day `now` falls in. Daily limits reset then.
+export function pakistanDayStart(now: Date): Date {
+  const day = new Date(now.getTime() + PAKISTAN_OFFSET_HOURS * HOUR).toISOString().slice(0, 10);
+  return tripStartsAt(day);
+}
+
+export function maxOpenRequests(kycStatus: VerificationStatus | null | undefined) {
+  return kycStatus === "APPROVED" ? MAX_OPEN_REQUESTS : MAX_OPEN_REQUESTS_UNVERIFIED;
+}
+
+// Why a tourist cannot post another request right now, or null if they can.
+export function requestBlock(counts: { open: number; today: number }, kycStatus: VerificationStatus | null | undefined) {
+  const maxOpen = maxOpenRequests(kycStatus);
+  if (counts.open >= maxOpen) return { reason: maxOpen === MAX_OPEN_REQUESTS ? ("open" as const) : ("unverified" as const), limit: maxOpen };
+  if (counts.today >= MAX_REQUESTS_PER_DAY) return { reason: "daily" as const, limit: MAX_REQUESTS_PER_DAY };
+  return null;
+}
+
+// New offers a vendor can still send today; null means no limit.
+export function offersLeftToday(level: VendorLevel, sentToday: number): number | null {
+  const limit = DAILY_OFFERS[level];
+  return limit === null ? null : Math.max(0, limit - sentToday);
+}
+
 // A request stops taking offers after REQUEST_OPEN_HOURS, or when the trip day starts,
 // whichever comes first, so vendors never offer on a trip that has already begun.
-export function requestExpiry(startDate: string, now: Date): Date {
-  return new Date(Math.min(now.getTime() + REQUEST_OPEN_HOURS * HOUR, tripStartsAt(startDate).getTime()));
+export function requestExpiry(startDate: string, now: Date, openHours = REQUEST_OPEN_HOURS): Date {
+  return new Date(Math.min(now.getTime() + openHours * HOUR, tripStartsAt(startDate).getTime()));
 }
 
 export function acceptsOffers(request: { status: string; expiresAt: Date }, now: Date) {

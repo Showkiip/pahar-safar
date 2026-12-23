@@ -69,7 +69,7 @@ export function DescriptionEditor({
       counter="charCount"
       defaultValue={defaultValue}
       above={toolbar}
-      className="block w-full border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent sm:text-sm"
+      className="block w-full border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent lg:text-sm"
     />
   );
 }

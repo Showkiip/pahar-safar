@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { readingMinutes } from "../src/lib/blog";
+import { assertDevDatabase } from "../src/lib/dev-database";
 
 // Starter articles for development. Existing articles with the same address are
 // left alone, so this is safe to run repeatedly and never removes anything.
@@ -285,10 +286,7 @@ function coverSvg(seed: number, hue: number) {
 }
 
 export async function seedBlog(prisma: PrismaClient) {
-  const url = process.env.DATABASE_URL ?? "";
-  if (process.env.NODE_ENV === "production" || !/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
-    throw new Error("Sample articles only go into a local development database.");
-  }
+  assertDevDatabase("Adding sample articles");
 
   const dir = path.resolve(process.env.STORAGE_DIR ?? "./storage", "public/seed");
   await mkdir(dir, { recursive: true });

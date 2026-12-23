@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/db";
+import { can } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
 import { readPrivateDocument } from "@/lib/storage";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
-  if (user?.role !== "ADMIN") return new Response("Not found", { status: 404 });
+  if (!can(user?.role, "listings.review")) return new Response("Not found", { status: 404 });
 
   const { id } = await params;
   const doc = await prisma.vendorDocument.findUnique({ where: { id } });
@@ -17,6 +18,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       "Content-Disposition": "inline",
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      // A PDF opens in the browser's viewer without access to the admin site.
+      "Content-Security-Policy": "sandbox",
+      "Referrer-Policy": "no-referrer",
     },
   });
 }

@@ -6,6 +6,11 @@ import { t } from "./strings";
 // Local-disk storage for development. To move to cloud storage, reimplement the
 // exported functions here; nothing else touches the filesystem.
 const ROOT = path.resolve(/* turbopackIgnore: true */ process.env.STORAGE_DIR ?? "./storage");
+// Hosts such as Hostinger replace the app folder on every deploy, so a relative path
+// would lose every upload. Production must point outside the app.
+if (process.env.NODE_ENV === "production" && !path.isAbsolute(process.env.STORAGE_DIR ?? "")) {
+  console.warn("STORAGE_DIR should be an absolute path outside the app folder, or uploads are lost on redeploy.");
+}
 const PUBLIC_ROOT = path.join(ROOT, "public");
 const PRIVATE_ROOT = path.join(ROOT, "private");
 const PUBLIC_URL_PREFIX = "/uploads/";
@@ -45,6 +50,13 @@ export async function validateDocument(file: File) {
   return inspect(file, true);
 }
 
+export async function validatePdfs(files: File[]) {
+  const items = await Promise.all(files.map((f) => inspect(f, true)));
+  if (items.some((item) => item.kind.ext !== "pdf")) throw new UploadError(t.upload.pdfOnly);
+  return items;
+}
+
+// Stores an inspected image or PDF in the public area and returns its address.
 export async function storePublicImage(item: { buffer: Buffer; kind: Sniffed }, folder: string) {
   const dir = path.join(PUBLIC_ROOT, folder);
   await mkdir(dir, { recursive: true });
@@ -85,6 +97,7 @@ const PUBLIC_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".pdf": "application/pdf",
   // Only the seed script writes SVGs; uploads are limited to raster formats above.
   ".svg": "image/svg+xml",
 };

@@ -16,11 +16,11 @@ export async function recordImpressions(ids: string[]) {
   const day = todayInPakistan();
   after(() =>
     prisma.$transaction([
-      prisma.$executeRaw(Prisma.sql`UPDATE "Listing" SET impressions = impressions + 1 WHERE id = ANY(${ids}::text[])`),
+      prisma.$executeRaw(Prisma.sql`UPDATE \`Listing\` SET impressions = impressions + 1 WHERE id IN (${Prisma.join(ids)})`),
       prisma.$executeRaw(Prisma.sql`
-        INSERT INTO "ListingDailyStat" ("listingId", "day", "impressions")
-        SELECT unnest(${ids}::text[]), ${day}::date, 1
-        ON CONFLICT ("listingId", "day") DO UPDATE SET "impressions" = "ListingDailyStat"."impressions" + 1`),
+        INSERT INTO \`ListingDailyStat\` (listingId, day, impressions)
+        VALUES ${Prisma.join(ids.map((id) => Prisma.sql`(${id}, ${day}, 1)`))}
+        ON DUPLICATE KEY UPDATE impressions = impressions + 1`),
     ]),
   );
 }
@@ -30,11 +30,11 @@ export async function recordClick(id: string) {
   const day = todayInPakistan();
   after(() =>
     prisma.$transaction([
-      prisma.$executeRaw(Prisma.sql`UPDATE "Listing" SET clicks = clicks + 1 WHERE id = ${id}`),
+      prisma.$executeRaw(Prisma.sql`UPDATE \`Listing\` SET clicks = clicks + 1 WHERE id = ${id}`),
       prisma.$executeRaw(Prisma.sql`
-        INSERT INTO "ListingDailyStat" ("listingId", "day", "clicks")
-        VALUES (${id}, ${day}::date, 1)
-        ON CONFLICT ("listingId", "day") DO UPDATE SET "clicks" = "ListingDailyStat"."clicks" + 1`),
+        INSERT INTO \`ListingDailyStat\` (listingId, day, clicks)
+        VALUES (${id}, ${day}, 1)
+        ON DUPLICATE KEY UPDATE clicks = clicks + 1`),
     ]),
   );
 }
