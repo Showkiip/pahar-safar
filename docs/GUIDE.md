@@ -212,11 +212,39 @@ from the database on every request, so a change applies on the next page load.
   **last** entry of `X-Forwarded-For`. Earlier entries are typed by the visitor and are never
   trusted, so nobody can dodge a limit by faking the header. If Cloudflare is ever put in
   front of Hostinger, this has to change (see `src/lib/client-ip.ts`).
+- **Contact details before a booking:** see below.
 - **Private files:** identity documents, business documents, chat files and PDF plans are
   kept outside the public folder, and are served only to the people allowed to see them.
   Identity documents and business documents (registration, tourism licence) both need the
   `kyc.review` permission.
 
+
+**Contact details before a booking**
+
+Phone numbers, emails and links are refused until a booking is confirmed, so the booking,
+the payment and the review stay on the site. The person sees one message: *"Contact details
+are shared after booking. Remove the phone number, email or link."* Nothing is saved.
+
+- **Where:** listings (title, tags, description, FAQ, packages, extras, questions for
+  travellers and the category's text fields), booking requests (the message and answers),
+  trip requests, offers (note and typed plan), questions and answers on requests, and chat.
+  Business names at sign-up are checked too.
+- **Allowed** in a chat once its booking is confirmed (accepting an offer confirms the
+  booking straight away), and in team chats.
+- **What it catches:** Pakistani mobiles in any format (`0300 1234567`, `+92 300-123-4567`,
+  `0092…`, `300 1234567`), landlines and international numbers, digits written one by one
+  (`0 3 0 0 …`), spelled out in English or Roman Urdu (`zero three double zero…`,
+  `sifar teen sifar…`), O for zero (`O3OO…`), Urdu digits; emails, also as
+  `ali at gmail dot com` or `ali (at) gmail (dot) com`; links (`https://`, `www.`, `name.com`,
+  `name dot pk`, wa.me, t.me, bit.ly) and `insta @name`.
+- **What it lets through:** prices (`Rs 25,000 30,000`, `25000 30000`), dates, times,
+  counts, years, heights and ordinary words. It cannot read text inside photos or PDFs.
+- **Log:** every blocked attempt is saved (where, what kind, what it found, and the text cut
+  to 500 characters), at most 60 an hour per person. Staff see a count on
+  **Admin → Users** and the latest 20 on the person's page.
+- The rule and its tests: `src/lib/contact-detection.ts`. Blocking and logging:
+  `src/lib/contact-guard.ts`. To change the message, edit `contact.blocked` in
+  `src/lib/strings.ts`.
 ---
 
 ## 6. Identity checks (KYC) and account types
@@ -363,7 +391,7 @@ There are two kinds of request:
 
 The note must not include phone numbers, emails or links. Contact details are shared
 only after the traveller accepts an offer, which keeps the booking and the review on
-the site.
+the site (see [Contact details before a booking](#5-signing-up-and-security)).
 
 In the app, posting works like writing a social media post. The traveller writes about
 the trip, then fills a few short rows: where, when, people, what they need, and phone.
@@ -480,7 +508,8 @@ Older chats about a single offer still open, but new ones use the trip request c
 
 **Rules for every chat**
 
-- Phone numbers, emails and links are blocked until the booking is confirmed.
+- Phone numbers, emails and links are blocked until the booking is confirmed, and each
+  blocked message is logged for staff (see [section 5](#5-signing-up-and-security)).
 - Up to 2,000 characters per message.
 - On the website: up to 3 photos or PDFs per message. In the app, files show by name,
   and you open them on the website.
@@ -578,7 +607,7 @@ Staff work at `/admin`, in a sidebar layout:
 | Bookings | View, and cancel (admins only) |
 | Trip requests | View, and close |
 | Reviews | Hide or restore |
-| Users | Roles, unlock, suspend, delete |
+| Users | Roles, unlock, suspend, delete; blocked contact details per person |
 | Blog | Write and publish articles |
 
 **How it works**
@@ -793,6 +822,7 @@ The schema is `prisma/schema.prisma`.
 | 0010 | An index for the 7-day auto-complete |
 | 0011 | Reported problems: the "In dispute" state and the Dispute table |
 | 0012 | Two-step sign-in for staff: the app key on User and the BackupCode table |
+| 0013 | Blocked contact details: the ContactBlock table |
 
 **Making a schema change**
 
@@ -881,6 +911,7 @@ Do these in order, once, right before the first release:
      Report a problem.
    - `0012_staff_two_factor`: three columns on `User` and the `BackupCode` table, for staff
      two-step sign-in.
+   - `0013_contact_blocks`: the `ContactBlock` table, the log of blocked contact details.
    - Any newer migration in `prisma/migrations/` merged after this list was written.
    All of them only add things, so they are safe while the old code is still running.
    Check with `DATABASE_URL="<live database>" npx prisma migrate status`: it must say the
