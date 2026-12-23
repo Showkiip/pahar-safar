@@ -3,7 +3,7 @@ import { ListingLink } from "@/components/listing-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { confirmBookingCompleted, reportProblem, submitReview, touristCancelBooking } from "@/actions/booking";
-import { autoCompleteAt } from "@/lib/booking-done";
+import { autoCompleteAt, travellerCanCancel } from "@/lib/booking-done";
 import { autoCompleteBookings } from "@/lib/booking-done-service";
 import { canReportProblem } from "@/lib/disputes";
 import { ActionDialog } from "@/components/admin-actions";
@@ -81,7 +81,7 @@ export default async function BookingsPage({ searchParams }: Props) {
         {bookings.map((booking) => {
           const ended = toDateString(booking.endDate) <= today;
           const extras = asBookedExtras(booking.extras);
-          const open = booking.status === "REQUESTED" || booking.status === "CONFIRMED";
+          const canCancel = travellerCanCancel(booking);
           return (
             <li key={booking.id} className={`${panelClass} overflow-hidden`}>
               <div className="flex flex-col gap-4 p-5 sm:flex-row">
@@ -178,7 +178,7 @@ export default async function BookingsPage({ searchParams }: Props) {
                       success={b.reportedToast}
                     />
                   )}
-                  {open && (
+                  {canCancel && (
                     <ActionDialog
                       action={touristCancelBooking.bind(null, booking.id)}
                       variant="button"

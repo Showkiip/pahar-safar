@@ -11,7 +11,7 @@ import { normalizePhone, parseDateInput, todayInPakistan } from "@/lib/format";
 import { asExtras, asRequirements, extraAmount, type BookedExtra, type BookingAnswer } from "@/lib/listing-content";
 import { refreshAfterCancellation } from "@/lib/cancellations";
 import { refreshVendor } from "@/lib/metrics";
-import { confirmCompletedFor, markDoneFor, reviewFor } from "@/lib/booking-done-service";
+import { cancelByTravellerFor, confirmCompletedFor, markDoneFor, reviewFor } from "@/lib/booking-done-service";
 import { reportProblemFor } from "@/lib/dispute-service";
 import { notify, notifyTourist, notifyVendorOf } from "@/lib/notifications";
 import { requireUser, requireVendor } from "@/lib/session";
@@ -167,15 +167,9 @@ export async function vendorCancelBooking(id: string): Promise<FormState> {
 
 export async function touristCancelBooking(id: string): Promise<FormState> {
   const user = await requireUser("/bookings");
-  const moved = await transition({ id, touristId: user.id }, ["REQUESTED", "CONFIRMED"], {
-    status: "CANCELLED",
-    cancelledBy: "TOURIST",
-    cancelledAt: new Date(),
-  });
-  if (!moved) return { error: e.stale };
-  await notifyVendorOf(id, "bookingCancelledByTourist", { name: user.name });
-  revalidatePath("/", "layout");
-  return {};
+  const result = await cancelByTravellerFor({ id: user.id, name: user.name }, id);
+  if (!result.error) revalidatePath("/", "layout");
+  return result;
 }
 
 // Finishing a trip takes both sides: the vendor marks it done, the traveller confirms.

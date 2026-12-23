@@ -10,6 +10,7 @@ import {
   reviewBlock,
   reviewFieldErrors,
   shouldAutoComplete,
+  travellerCanCancel,
   travellerCanConfirm,
   vendorCanMarkDone,
 } from "./booking-done";
@@ -44,6 +45,21 @@ export async function confirmCompletedFor(user: { id: string; name: string }, bo
   const { count } = await prisma.booking.updateMany({ where: { id: bookingId, status: "CONFIRMED" }, data: { status: "COMPLETED" } });
   if (count !== 1) return { error: e.stale };
   await notifyVendorOf(bookingId, "bookingConfirmedByTourist", { name: user.name });
+  return {};
+}
+
+// The traveller cancels a booking, unless the vendor already marked the trip done.
+// The update repeats the rule, so a "done" that lands at the same moment still wins.
+export async function cancelByTravellerFor(user: { id: string; name: string }, bookingId: string): Promise<FormState> {
+  const booking = await prisma.booking.findFirst({ where: { id: bookingId, touristId: user.id } });
+  if (!booking) return { error: e.stale };
+  if (!travellerCanCancel(booking)) return { error: booking.vendorDoneAt && booking.status === "CONFIRMED" ? e.cannotCancelDone : e.stale };
+  const { count } = await prisma.booking.updateMany({
+    where: { id: bookingId, touristId: user.id, status: { in: ["REQUESTED", "CONFIRMED"] }, vendorDoneAt: null },
+    data: { status: "CANCELLED", cancelledBy: "TOURIST", cancelledAt: new Date() },
+  });
+  if (count !== 1) return { error: e.stale };
+  await notifyVendorOf(bookingId, "bookingCancelledByTourist", { name: user.name });
   return {};
 }
 

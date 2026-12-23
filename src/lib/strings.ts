@@ -226,6 +226,7 @@ const en = {
       stale: "This booking has changed. Refresh and try again.",
       tooEarly: "You can mark this complete once the trip has ended.",
       alreadyDone: "You already marked this trip as done. The traveller is asked to confirm it.",
+      cannotCancelDone: "The vendor marked this trip as done, so it can no longer be cancelled. Confirm it, or report a problem.",
       cannotReport: "You can report a problem after the vendor marks the trip done, until it completes.",
       reportReason: (min: number, max: number) => `Describe the problem in ${min} to ${max} characters.`,
       notCompleted: "You can only review a completed booking.",
