@@ -820,10 +820,38 @@ The unit tests, in `src/lib/*.test.ts`, are the ones to keep running before ever
 
 See [DEPLOY.md](../DEPLOY.md) for the Hostinger steps.
 
-### Deploy checklist (every release)
+### Before the first release
 
-Hostinger redeploys the site **on every push to `main`**. Merging a pull request into `main`
-is the deploy. So the database steps come **before** the merge.
+Hostinger now builds the site from the **`production`** branch, not `main`. Merging into
+`main` does not change the live site; only **Actions → Release to production** does. Until
+that first release, the live site keeps running its old code, and the database on
+production has not had the newer migrations yet.
+
+Do these in order, once, right before the first release:
+
+1. **Back up the production database and check that the backup opens.** Use step 1 of the
+   checklist below.
+2. **Run every pending migration on production:**
+   `DATABASE_URL="<live database>" npm run db:migrate`. This applies, in order:
+   - `0009_booking_vendor_done`: the `Booking.vendorDoneAt` column.
+   - `0010_booking_auto_complete_index`: an index for trips that complete on their own.
+   - `0011_booking_disputes`: the `DISPUTED` booking status and the `Dispute` table, for
+     Report a problem.
+   - Any newer migration in `prisma/migrations/` merged after this list was written.
+   All of them only add things, so they are safe while the old code is still running.
+   Check with `DATABASE_URL="<live database>" npx prisma migrate status`: it must say the
+   database schema is up to date.
+3. **Release:** on GitHub, **Actions → Release to production → Run workflow** on `main`,
+   tick both boxes, and run it. It checks that CI passed, then moves `production` to the
+   latest `main` (it creates the branch the first time), and Hostinger builds from it.
+   With `CHECK_MIGRATIONS=1` set in hPanel, the build stops if a migration is still pending.
+4. **Smoke test**, as in step 4 below, and also: as a traveller, report a problem on a trip the
+   vendor marked done; as an admin, see it under **Problems reported**.
+
+### Deploy checklist (every release after that)
+
+The live site changes only when you run **Actions → Release to production**. Merging a pull
+request into `main` does not deploy. So the database steps come **before** the release.
 
 1. **Back up the production database, and check that the backup opens.**
    - In hPanel, go to **Databases → phpMyAdmin**, open the database, then **Export → Quick → SQL →
@@ -838,15 +866,13 @@ is the deploy. So the database steps come **before** the merge.
      ```
    - Keep the file somewhere safe, off the server.
 2. **Run the migrations on production:**
-   `DATABASE_URL="<live database>" npm run db:migrate`. This release adds
-   `0009_booking_vendor_done` (a new `Booking.vendorDoneAt` column) and
-   `0010_booking_auto_complete_index` (an index). Both only add things, so they are safe
-   while the old code is still running.
-3. **Deploy the new code:** merge the pull request into `main`, or push to `main`. Hostinger
-   rebuilds and restarts by itself. Watch the build in hPanel until it finishes.
-   If Hostinger deploys from the `production` branch instead (the safer setup in
-   [AUTOMATION.md](AUTOMATION.md)), merging does not deploy. Run **Actions → Release to
-   production** after steps 1 and 2 instead.
+   `DATABASE_URL="<live database>" npm run db:migrate`. It applies only the migrations the
+   live database does not have yet. Read each new folder in `prisma/migrations/` first: a
+   migration that only adds things is safe while the old code is still running; one that
+   renames or drops something needs a plan.
+3. **Deploy the new code:** run **Actions → Release to production** on `main`, with both
+   boxes ticked. Hostinger rebuilds from `production` and restarts by itself. Watch the build
+   in hPanel until it finishes.
 4. **Smoke test on the live site:**
    - Sign in as a **traveller**, a **vendor** and an **admin**. Each lands on their dashboard.
    - As staff, open **Admin → Identity checks** and open a KYC document. It shows, and opens in
