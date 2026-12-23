@@ -1,0 +1,62 @@
+name: Release to production
+
+# Hostinger deploys whatever is on the "production" branch. Merging into main does NOT
+# deploy; this button does, after you have backed up the database and run its migrations.
+# It only moves "production" forward to a main commit that passed CI. It never
+# force-pushes, needs no secrets, and the "production" environment can require your
+# approval on top (Settings > Environments > production > Required reviewers).
+on:
+  workflow_dispatch:
+    inputs:
+      backup_done:
+        description: "I backed up the production database and checked that the backup opens"
+        type: boolean
+        default: false
+      migrations_done:
+        description: "I ran npm run db:migrate on production for this release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # to move the production branch
+  checks: read # to see that CI passed
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release main to production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Check the database steps were done
+        if: ${{ !inputs.backup_done || !inputs.migrations_done }}
+        run: |
+          echo "Tick both boxes only after you backed up the production database and ran npm run db:migrate on it."
+          exit 1
+
+      - name: Check CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
+            --jq '[.check_runs[] | select(.name == "CI passed")][0].conclusion // "missing"')
+          if [ "$conclusion" != "success" ]; then
+            echo "CI has not passed on ${{ github.sha }} (CI passed: $conclusion). Not releasing."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Move production to this commit
+        run: |
+          # Fast-forward only: if production has commits that main does not, this fails
+          # instead of overwriting them.
+          git push origin "${{ github.sha }}:refs/heads/production"
+          echo "Released ${{ github.sha }}. Hostinger now builds and restarts the site; watch it in hPanel."
