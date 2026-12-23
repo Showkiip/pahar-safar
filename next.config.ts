@@ -54,6 +54,9 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/uploads/listing-files/:path*", headers: sandbox },
       { source: "/api/chat/files/:path*", headers: sandbox },
+      // Identity (KYC) and business documents that staff open: no access to the admin site.
+      { source: "/admin/kyc-documents/:path*", headers: sandbox },
+      { source: "/admin/documents/:path*", headers: sandbox },
       // The mobile app's API signs in with a token header, never cookies, so any origin
       // may call it (the app's web preview runs on another port).
       {

@@ -18,6 +18,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       "Content-Disposition": "inline",
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      // A PDF opens in the browser's viewer without access to the admin site.
+      "Content-Security-Policy": "sandbox",
+      "Referrer-Policy": "no-referrer",
     },
   });
 }
