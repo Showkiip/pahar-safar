@@ -144,7 +144,7 @@ export default function ChatScreen() {
 
       {!chat.contactAllowed && chat.open && (
         <Text style={{ fontSize: 12, color: colors.muted, textAlign: "center", paddingHorizontal: 16, paddingBottom: 4 }}>
-          Phone numbers and links can be shared once the trip is booked.
+          Contact details are shared after booking. Until then, keep phone numbers, emails and links out of the chat.
         </Text>
       )}
       {sendError ? (

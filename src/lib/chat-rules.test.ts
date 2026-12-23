@@ -9,9 +9,9 @@ test("an empty message needs a file", () => {
 });
 
 test("contact details wait for a confirmed booking", () => {
-  assert.equal(checkMessage("Call me on 0300 1234567", 0, false), t.chat.contactBlocked);
-  assert.equal(checkMessage("mail me at ali@example.com", 0, false), t.chat.contactBlocked);
-  assert.equal(checkMessage("wa.me/923001234567", 0, false), t.chat.contactBlocked);
+  assert.equal(checkMessage("Call me on 0300 1234567", 0, false), t.contact.blocked);
+  assert.equal(checkMessage("mail me at ali@example.com", 0, false), t.contact.blocked);
+  assert.equal(checkMessage("wa.me/923001234567", 0, false), t.contact.blocked);
   assert.equal(checkMessage("Call me on 0300 1234567", 0, true), null);
   assert.equal(checkMessage("Is the road to Fairy Meadows open in May?", 0, false), null);
 });

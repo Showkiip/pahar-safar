@@ -1,5 +1,5 @@
 import { t } from "./strings";
-import { hasContactDetails } from "./trip-requests";
+import { hasContactDetails } from "./contact-detection";
 
 // Message rules shared by the server action and the tests. No database code here.
 
@@ -21,7 +21,7 @@ export function checkMessage(body: string, fileCount: number, contactAllowed: bo
   if (!body && fileCount === 0) return t.chat.emptyMessage;
   if (body.length > MESSAGE_MAX) return t.chat.tooLong(MESSAGE_MAX);
   if (fileCount > MAX_ATTACHMENTS) return t.chat.tooManyFiles(MAX_ATTACHMENTS);
-  if (!contactAllowed && hasContactDetails(body)) return t.chat.contactBlocked;
+  if (!contactAllowed && hasContactDetails(body)) return t.contact.blocked;
   return null;
 }
 

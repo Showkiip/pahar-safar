@@ -13,6 +13,7 @@ import { getActiveCategories } from "@/lib/queries";
 import type { CurrentUser } from "@/lib/session";
 import { t } from "@/lib/strings";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockContacts } from "@/lib/contact-guard";
 import {
   cityPathOf,
   customListingFor,
@@ -25,7 +26,6 @@ import {
   acceptsOffers,
   ANSWER_MAX,
   canAcceptOffers,
-  hasContactDetails,
   ITINERARY_MAX,
   ITINERARY_MIN,
   DAILY_OFFERS,
@@ -69,7 +69,6 @@ async function lockRequest(tx: Tx, id: string) {
 function readNote(fd: FormData, max: number, errors: Record<string, string>) {
   const note = String(fd.get("note") ?? "").trim();
   if (note.length < NOTE_MIN || note.length > max) errors.note = e.note(NOTE_MIN, max);
-  else if (hasContactDetails(note)) errors.note = e.contact;
   return note;
 }
 
@@ -144,6 +143,7 @@ export async function createRequestFor(user: CurrentUser, fd: FormData): Promise
   }
 
   const note = readNote(fd, REQUEST_NOTE_MAX, fieldErrors);
+  await blockContacts(user.id, "TRIP_REQUEST", { note }, fieldErrors);
   const contactPhone = normalizePhone(String(fd.get("contactPhone") ?? ""));
   if (!contactPhone) fieldErrors.contactPhone = t.wizard.errors.phone;
 
@@ -348,8 +348,8 @@ export async function sendOfferFor(vendor: Vendor, requestId: string, fd: FormDa
     if (!itinerary && !hasPdf) fieldErrors.itinerary = e.itineraryOrPdf(ITINERARY_MIN);
     else if (itinerary && !hasPdf && itinerary.length < ITINERARY_MIN) fieldErrors.itinerary = e.itinerary(ITINERARY_MIN, ITINERARY_MAX);
     else if (itinerary && itinerary.length > ITINERARY_MAX) fieldErrors.itinerary = e.itinerary(ITINERARY_MIN, ITINERARY_MAX);
-    else if (itinerary && hasContactDetails(itinerary)) fieldErrors.itinerary = e.contact;
   }
+  await blockContacts(vendor.userId, "OFFER", { note, itinerary }, fieldErrors);
   if (Object.keys(fieldErrors).length || price === null) {
     if (newPdf) await deletePrivateDocument(newPdf.key);
     return { fieldErrors };
@@ -409,7 +409,8 @@ export async function askQuestionFor(vendor: Vendor, requestId: string, fd: Form
 
   const question = String(fd.get("question") ?? "").trim();
   if (question.length < QUESTION_MIN || question.length > QUESTION_MAX) return { fieldErrors: { question: e.question(QUESTION_MIN, QUESTION_MAX) } };
-  if (hasContactDetails(question)) return { fieldErrors: { question: e.contact } };
+  const questionErrors: Record<string, string> = {};
+  if (await blockContacts(vendor.userId, "QUESTION", { question }, questionErrors)) return { fieldErrors: questionErrors };
 
   const asked = await prisma.requestQuestion.count({ where: { requestId, vendorId: vendor.id } });
   if (asked >= MAX_QUESTIONS_PER_VENDOR) return { error: e.questionLimit(MAX_QUESTIONS_PER_VENDOR) };
@@ -428,7 +429,8 @@ export async function answerQuestionFor(user: { id: string }, questionId: string
 
   const answer = String(fd.get("answer") ?? "").trim();
   if (!answer || answer.length > ANSWER_MAX) return { fieldErrors: { answer: e.answer(ANSWER_MAX) } };
-  if (hasContactDetails(answer)) return { fieldErrors: { answer: e.contact } };
+  const answerErrors: Record<string, string> = {};
+  if (await blockContacts(user.id, "ANSWER", { answer }, answerErrors)) return { fieldErrors: answerErrors };
 
   await prisma.requestQuestion.update({ where: { id: questionId }, data: { answer, answeredAt: new Date() } });
   await notify(question.vendor.userId, "questionAnswered", { trip: tripLabel(question.request) }, `/vendor/requests/${question.requestId}#questions`);

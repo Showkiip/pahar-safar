@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canTransact, kycState } from "@/lib/accounts";
 import { billableUnits, isActiveCategory, peopleLimit, type FieldValues } from "@/lib/categories";
+import { blockContacts } from "@/lib/contact-guard";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { normalizePhone, parseDateInput, todayInPakistan } from "@/lib/format";
@@ -77,6 +78,15 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
   const contactPhone = normalizePhone(String(fd.get("contactPhone") ?? ""));
   if (!contactPhone) fieldErrors.contactPhone = t.wizard.errors.phone;
 
+  // The vendor sees the message and answers before confirming, so no contact details yet.
+  const message = String(fd.get("message") ?? "").trim().slice(0, 1000);
+  await blockContacts(
+    user.id,
+    "BOOKING",
+    { message, ...Object.fromEntries(asRequirements(listing.requirements).map((_, i) => [`answer.${i}`, String(fd.get(`answer.${i}`) ?? "")])) },
+    fieldErrors,
+  );
+
   if (Object.keys(fieldErrors).length || !startDate || !endDate || !contactPhone) return { fieldErrors };
 
   const picked = new Set(fd.getAll("extras").map(String));
@@ -94,7 +104,7 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
       endDate: new Date(`${endDate}T00:00:00Z`),
       people,
       contactPhone,
-      message: String(fd.get("message") ?? "").trim().slice(0, 1000) || null,
+      message: message || null,
       answers,
       unitPrice: pkg.price,
       units,

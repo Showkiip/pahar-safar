@@ -122,17 +122,6 @@ export function requestState(request: { status: string; expiresAt: Date }, now: 
   return acceptsOffers(request, now) ? "OPEN" : "EXPIRED";
 }
 
-const PK_MOBILE = /(?:\+?\s*92|\b0)[\s-]*3\d{2}[\s-]*\d{3}[\s-]*\d{4}\b/;
-const LONG_NUMBER = /\d{10,}/;
-const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
-const CHAT_LINK = /\b(?:wa\.me|chat\.whatsapp\.com|t\.me)\//i;
-
-// Offers must not carry phone numbers, emails or chat links: contact details are
-// shared once the tourist accepts, which keeps the booking and the review on the site.
-export function hasContactDetails(text: string) {
-  return PK_MOBILE.test(text) || LONG_NUMBER.test(text) || EMAIL.test(text) || CHAT_LINK.test(text);
-}
-
 export function parseWholeNumber(value: FormDataEntryValue | null): number | null {
   const text = String(value ?? "").trim().replace(/,/g, "");
   if (!/^\d{1,9}$/.test(text)) return null;
