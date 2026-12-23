@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   "bookings.manage", // cancel a booking on someone's behalf
   "requests.view",
   "requests.manage", // close a trip request, such as spam
+  "disputes.manage", // read the chat of a reported trip and resolve it
   "reviews.moderate",
   "blog.manage",
   "users.view",
@@ -29,6 +30,7 @@ const MODERATOR: Permission[] = [
   "bookings.view",
   "requests.view",
   "requests.manage",
+  "disputes.manage",
   "reviews.moderate",
 ];
 

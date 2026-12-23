@@ -12,6 +12,7 @@ import { asExtras, asRequirements, extraAmount, type BookedExtra, type BookingAn
 import { refreshAfterCancellation } from "@/lib/cancellations";
 import { refreshVendor } from "@/lib/metrics";
 import { confirmCompletedFor, markDoneFor, reviewFor } from "@/lib/booking-done-service";
+import { reportProblemFor } from "@/lib/dispute-service";
 import { notify, notifyTourist, notifyVendorOf } from "@/lib/notifications";
 import { requireUser, requireVendor } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -196,6 +197,14 @@ export async function confirmBookingCompleted(id: string): Promise<FormState> {
 export async function submitReview(bookingId: string, _: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/bookings");
   const result = await reviewFor({ id: user.id, name: user.name }, bookingId, fd);
+  if (!result.error && !result.fieldErrors) revalidatePath("/", "layout");
+  return result;
+}
+
+// The traveller reports a problem with a trip the vendor marked done. Staff then decide.
+export async function reportProblem(bookingId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser("/bookings");
+  const result = await reportProblemFor({ id: user.id, name: user.name }, bookingId, fd);
   if (!result.error && !result.fieldErrors) revalidatePath("/", "layout");
   return result;
 }

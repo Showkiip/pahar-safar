@@ -38,12 +38,25 @@ function usePost(onDone: () => void) {
 export function TravellerFinish({ booking, vendorName, onChanged }: { booking: TripBooking; vendorName: string; onChanged: () => void }) {
   const { busy, error, post } = usePost(onChanged);
 
+  if (booking.inDispute) {
+    return <Notice tone="warn">You reported a problem with this trip. Pahar Safar is looking into it and will contact you.</Notice>;
+  }
   if (booking.status === "COMPLETED") {
-    return booking.reviewed ? (
-      <Notice tone="good">Trip completed. Thank you for your review!</Notice>
-    ) : (
-      <ReviewForm bookingId={booking.id} vendorName={vendorName} onChanged={onChanged} />
+    return (
+      <>
+        {booking.resolutionNote ? (
+          <Notice tone="info">{`Pahar Safar looked into your report and marked the trip as completed: ${booking.resolutionNote}`}</Notice>
+        ) : null}
+        {booking.reviewed ? (
+          <Notice tone="good">Trip completed. Thank you for your review!</Notice>
+        ) : (
+          <ReviewForm bookingId={booking.id} vendorName={vendorName} onChanged={onChanged} />
+        )}
+      </>
     );
+  }
+  if (booking.status === "CANCELLED" && booking.resolutionNote) {
+    return <Notice tone="error">{`Pahar Safar cancelled this trip after your report: ${booking.resolutionNote}`}</Notice>;
   }
   if (booking.status !== "CONFIRMED" || !booking.canConfirm) return null;
 
@@ -71,7 +84,39 @@ export function TravellerFinish({ booking, vendorName, onChanged }: { booking: T
       </View>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Button title="Yes, the trip is completed" icon="checkmark-circle" onPress={confirmDone} loading={busy} style={{ marginTop: 12 }} />
+      {booking.canReport ? <ReportProblem bookingId={booking.id} onChanged={onChanged} /> : null}
     </Card>
+  );
+}
+
+// Instead of confirming, the traveller can say the trip did not go as agreed. It then
+// does not complete on its own, and Pahar Safar looks into it.
+function ReportProblem({ bookingId, onChanged }: { bookingId: string; onChanged: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const { busy, error, fieldErrors, post } = usePost(onChanged);
+
+  if (!open) {
+    return <Button title="Report a problem" variant="danger" icon="alert-circle-outline" onPress={() => setOpen(true)} style={{ marginTop: 8 }} />;
+  }
+  return (
+    <View style={{ marginTop: 16 }}>
+      <Field
+        label="What went wrong?"
+        value={reason}
+        onChangeText={setReason}
+        multiline
+        maxLength={500}
+        hint="For example, what was missing or different from the offer. The trip then does not complete on its own."
+        placeholder="Describe the problem"
+        error={fieldErrors.reason}
+      />
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} style={{ flex: 1 }} />
+        <Button title="Send report" variant="danger" icon="send" onPress={() => post(`/bookings/${bookingId}/report`, { reason })} loading={busy} style={{ flex: 1 }} />
+      </View>
+    </View>
   );
 }
 
@@ -124,6 +169,17 @@ function ReviewForm({ bookingId, vendorName, onChanged }: { bookingId: string; v
 export function VendorFinish({ booking, onChanged }: { booking: TripBooking; onChanged: () => void }) {
   const { busy, error, post } = usePost(onChanged);
 
+  if (booking.inDispute) {
+    return (
+      <Notice tone="warn">The traveller reported a problem with this trip. Pahar Safar is looking into it and may contact you. It does not complete on its own.</Notice>
+    );
+  }
+  if (booking.status === "CANCELLED" && booking.resolutionNote) {
+    return <Notice tone="error">{`Pahar Safar cancelled this trip after the traveller's report: ${booking.resolutionNote}`}</Notice>;
+  }
+  if (booking.status === "COMPLETED" && booking.resolutionNote) {
+    return <Notice tone="good">{`Pahar Safar resolved the traveller's report: the trip is completed. ${booking.resolutionNote}`}</Notice>;
+  }
   if (booking.status === "COMPLETED") {
     return <Notice tone="good">{booking.reviewed ? "Trip completed. The traveller left a review." : "Trip completed. The traveller is asked to leave a review."}</Notice>;
   }

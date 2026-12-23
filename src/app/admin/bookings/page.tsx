@@ -14,7 +14,7 @@ import { t } from "@/lib/strings";
 export const metadata: Metadata = { title: t.admin.nav.bookings, robots: { index: false } };
 
 const PAGE_SIZE = 25;
-const STATUSES: BookingStatus[] = ["REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED"];
+const STATUSES: BookingStatus[] = ["REQUESTED", "CONFIRMED", "DISPUTED", "COMPLETED", "CANCELLED"];
 
 type Props = { searchParams: Promise<{ status?: string; q?: string; page?: string }> };
 

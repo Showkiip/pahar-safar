@@ -33,7 +33,8 @@ export function travellerCanConfirm(b: DoneState, today: string) {
 }
 
 // A trip the vendor marked done completes on its own once the wait is over, unless
-// the traveller already confirmed it (it is then COMPLETED) or it was cancelled.
+// the traveller already confirmed it (it is then COMPLETED), it was cancelled, or the
+// traveller reported a problem (it is then DISPUTED and staff decide).
 export function shouldAutoComplete(b: { status: string; vendorDoneAt: Date | null }, now = new Date()) {
   return b.status === "CONFIRMED" && b.vendorDoneAt !== null && b.vendorDoneAt <= autoCompleteCutoff(now);
 }

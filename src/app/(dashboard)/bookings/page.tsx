@@ -2,9 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { ListingLink } from "@/components/listing-link";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { confirmBookingCompleted, submitReview, touristCancelBooking } from "@/actions/booking";
+import { confirmBookingCompleted, reportProblem, submitReview, touristCancelBooking } from "@/actions/booking";
 import { autoCompleteAt } from "@/lib/booking-done";
 import { autoCompleteBookings } from "@/lib/booking-done-service";
+import { canReportProblem } from "@/lib/disputes";
 import { ActionDialog } from "@/components/admin-actions";
 import { Icon } from "@/components/admin-icons";
 import { Badge, bookingRef, Callout, panelClass, TableToolbar, TONE } from "@/components/admin-ui";
@@ -33,7 +34,7 @@ export default async function BookingsPage({ searchParams }: Props) {
   await autoCompleteBookings();
   const mine: Prisma.BookingWhereInput = { touristId: user.id };
   const filters: Record<Tab, Prisma.BookingWhereInput> = {
-    active: { ...mine, status: { in: ["REQUESTED", "CONFIRMED"] } },
+    active: { ...mine, status: { in: ["REQUESTED", "CONFIRMED", "DISPUTED"] } },
     COMPLETED: { ...mine, status: "COMPLETED" },
     CANCELLED: { ...mine, status: "CANCELLED" },
     all: mine,
@@ -49,10 +50,12 @@ export default async function BookingsPage({ searchParams }: Props) {
     include: {
       package: { select: { name: true } },
       review: true,
+      dispute: { select: { outcome: true, note: true } },
       listing: { select: { title: true, slug: true, status: true, photos: true, vendor: { select: { displayName: true, phone: true } } } },
     },
   });
   const today = todayInPakistan();
+  const now = new Date();
 
   return (
     <PageBody width="max-w-5xl">
@@ -115,6 +118,16 @@ export default async function BookingsPage({ searchParams }: Props) {
                       {b.extrasLabel}: {extras.map((e) => `${e.label} (${formatPrice(e.amount)})`).join(", ")}
                     </p>
                   )}
+                  {booking.status === "DISPUTED" && (
+                    <div className="mt-3">
+                      <Callout tone="amber">{b.inDispute}</Callout>
+                    </div>
+                  )}
+                  {booking.status === "COMPLETED" && booking.dispute?.outcome === "COMPLETED" && booking.dispute.note && (
+                    <div className="mt-3">
+                      <Callout tone="blue">{b.resolvedCompleted(booking.dispute.note)}</Callout>
+                    </div>
+                  )}
                   {booking.status === "CONFIRMED" && booking.vendorDoneAt && (
                     <div className="mt-3">
                       <Callout tone="blue">{b.vendorSaysDone(formatDate(autoCompleteAt(booking.vendorDoneAt)))}</Callout>
@@ -149,6 +162,20 @@ export default async function BookingsPage({ searchParams }: Props) {
                       body={b.confirmBody}
                       confirmLabel={b.markCompleted}
                       success={b.completedToast}
+                    />
+                  )}
+                  {canReportProblem(booking, now) && (
+                    <ActionDialog
+                      action={reportProblem.bind(null, booking.id)}
+                      variant="button"
+                      tone="danger"
+                      icon="disputes"
+                      label={b.reportProblem}
+                      title={b.reportTitle}
+                      body={b.reportBody}
+                      reason={{ label: b.reportReasonLabel, hint: b.reportReasonHint }}
+                      confirmLabel={b.reportProblem}
+                      success={b.reportedToast}
                     />
                   )}
                   {open && (

@@ -277,17 +277,34 @@ example "Works with …" or "3 team members".
 
 ## 9. Bookings and cancellations
 
-Booking states: **Requested → Confirmed → Completed**, or **Cancelled**.
+Booking states: **Requested → Confirmed → Completed**, or **Cancelled**, and
+**In dispute** when the traveller reports a problem.
 
 - A traveller books a listing, and the vendor confirms or declines.
 - A booking made by accepting an offer starts as **Confirmed**, because the vendor
   already agreed to the price.
-- Once the end date has passed, either side can mark the booking completed. The
-  traveller can then leave a review.
+- **Finishing a trip:**
+  - After the end date, the vendor marks the trip **done**, and the traveller confirms
+    "Yes, the trip is completed". The traveller may also confirm without the vendor.
+  - If the traveller does not answer, the booking completes on its own **7 days** after
+    the vendor's mark.
+  - The traveller can then leave **one review per booking**.
+- **Report a problem:**
+  - After the vendor marks the trip done, and until it completes, the traveller can report
+    a problem instead of confirming. They write what went wrong, in 20 to 500 characters.
+  - The booking goes to **In dispute** and does **not** complete on its own.
+  - The vendor, the traveller and staff are told.
+  - Staff open it under **Admin → Problems reported**. They see the trip, both people and
+    every message between them, including photos and PDFs.
+  - Staff resolve it as **completed** (the traveller can then review) or **cancelled**
+    (cancelled by Pahar Safar), with a note. Both sides get the note.
+  - Moderators and admins have this permission (`disputes.manage`).
 - Hidden reviews are removed from the listing and its rating, but kept on record.
 - Phone numbers are shared only after a booking is confirmed.
 
-Code: `src/actions/booking.ts`.
+Code: `src/actions/booking.ts`, rules in `src/lib/booking-done.ts` and
+`src/lib/disputes.ts`, database work in `src/lib/booking-done-service.ts` and
+`src/lib/dispute-service.ts`.
 
 ---
 
@@ -731,6 +748,9 @@ The schema is `prisma/schema.prisma`.
 | 0006 | Mobile sign-in sessions |
 | 0007 | Trip request chats |
 | 0008 | PDF day-by-day plans on offers |
+| 0009 | When the vendor marked a trip done |
+| 0010 | An index for the 7-day auto-complete |
+| 0011 | Reported problems: the "In dispute" state and the Dispute table |
 
 **Making a schema change**
 
