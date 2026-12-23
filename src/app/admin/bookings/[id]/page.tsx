@@ -165,7 +165,7 @@ export default async function AdminBookingPage({ params }: Props) {
               sub={booking.tourist.email ?? booking.tourist.phone}
             />
             <div className="mt-4">
-              <DefList items={[[ab.contact, <a key="tel" href={`tel:${booking.contactPhone}`} className="text-accent hover:underline">{booking.contactPhone}</a>]]} />
+              <DefList stacked items={[[ab.contact, <a key="tel" href={`tel:${booking.contactPhone}`} className="whitespace-nowrap text-accent hover:underline">{booking.contactPhone}</a>]]} />
             </div>
           </Panel>
 

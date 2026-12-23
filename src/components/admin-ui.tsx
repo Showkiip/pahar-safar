@@ -308,11 +308,16 @@ export function IconLink({ href, icon, label, external }: { href: string; icon: 
 }
 
 // Label and value pairs for detail pages.
-export function DefList({ items }: { items: [string, ReactNode][] }) {
+// `stacked` puts each label above its value, for narrow side panels where a 160px label
+// column would squeeze dates and phone numbers onto several lines.
+export function DefList({ items, stacked }: { items: [string, ReactNode][]; stacked?: boolean }) {
   return (
     <dl className="divide-y divide-slate-100 text-sm">
       {items.map(([label, value]) => (
-        <div key={label} className="grid gap-1 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
+        <div
+          key={label}
+          className={`grid py-2.5 first:pt-0 last:pb-0 ${stacked ? "gap-0.5" : "gap-1 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4"}`}
+        >
           <dt className="text-slate-500">{label}</dt>
           <dd className="min-w-0 break-words font-medium text-slate-900">{value ?? t.admin.ui.none}</dd>
         </div>

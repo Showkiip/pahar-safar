@@ -136,6 +136,7 @@ export default async function AdminDisputePage({ params }: Props) {
         <div className="space-y-6">
           <Panel title={a.ui.details}>
             <DefList
+              stacked
               items={[
                 [a.bookingAdmin.package, booking.package?.name ?? t.booking.customOffer],
                 [a.bookingAdmin.dates, `${formatDate(booking.startDate)} – ${formatDate(booking.endDate)}`],
@@ -164,7 +165,7 @@ export default async function AdminDisputePage({ params }: Props) {
               sub={booking.tourist.email ?? booking.tourist.phone}
             />
             <div className="mt-4">
-              <DefList items={[[a.bookingAdmin.contact, <a key="tel" href={`tel:${booking.contactPhone}`} className="text-accent hover:underline">{booking.contactPhone}</a>]]} />
+              <DefList stacked items={[[a.bookingAdmin.contact, <a key="tel" href={`tel:${booking.contactPhone}`} className="whitespace-nowrap text-accent hover:underline">{booking.contactPhone}</a>]]} />
             </div>
           </Panel>
 
