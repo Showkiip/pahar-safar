@@ -128,9 +128,13 @@ export default async function AdminVendorPage({ params }: Props) {
                       <Icon name="doc" className="h-4 w-4 text-slate-400" />
                       {t.wizard.docTypes[doc.type]}
                     </span>
-                    <a href={`/admin/documents/${doc.id}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-                      {a.viewDoc} <Icon name="external" className="h-3.5 w-3.5" />
-                    </a>
+                    {can(me.role, "kyc.review") ? (
+                      <a href={`/admin/documents/${doc.id}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+                        {a.viewDoc} <Icon name="external" className="h-3.5 w-3.5" />
+                      </a>
+                    ) : (
+                      <span className="text-xs text-slate-500">{a.docKycOnly}</span>
+                    )}
                   </li>
                 ))}
               </ul>
