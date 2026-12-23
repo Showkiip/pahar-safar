@@ -4,7 +4,9 @@ import { nextStep } from "./accounts";
 import { billableUnits, isActiveCategory } from "./categories";
 import { prisma } from "./db";
 import type { FormState } from "./form";
-import { durationLabel, formatPrice, toDateString } from "./format";
+import { durationLabel, formatDate, formatPrice, toDateString, todayInPakistan } from "./format";
+import { autoCompleteAt, travellerCanConfirm, vendorCanMarkDone } from "./booking-done";
+import { autoCompleteBookings } from "./booking-done-service";
 import { asStoredItinerary, signedItineraryPath } from "./itinerary-file";
 import { linkTo } from "./mail";
 import { mobileUser } from "./mobile-session";
@@ -197,6 +199,26 @@ function pdfFor(offer: { id: string; itineraryFile: unknown }, userId: string) {
   return file ? { name: file.name, url: signedItineraryPath(offer.id, userId) } : null;
 }
 
+// The booking made from the chosen offer, and what each side can do to finish the trip.
+async function tripBooking(offerId: string | undefined) {
+  if (!offerId) return null;
+  await autoCompleteBookings();
+  const booking = await prisma.booking.findUnique({ where: { offerId }, include: { review: { select: { id: true } } } });
+  if (!booking) return null;
+  const today = todayInPakistan();
+  return {
+    id: booking.id,
+    status: booking.status,
+    statusLabel: t.booking.status[booking.status],
+    doneByVendor: booking.status === "CONFIRMED" && !!booking.vendorDoneAt,
+    // The day it completes without the traveller, once the vendor has marked it done.
+    autoCompleteOn: booking.status === "CONFIRMED" && booking.vendorDoneAt ? formatDate(autoCompleteAt(booking.vendorDoneAt)) : null,
+    canConfirm: travellerCanConfirm(booking, today),
+    canMarkDone: vendorCanMarkDone(booking, today),
+    reviewed: !!booking.review,
+  };
+}
+
 // The tourist's own request with every offer, or null when it is not theirs.
 export async function touristRequest(user: MobileUser, id: string) {
   const request = await prisma.tripRequest.findFirst({
@@ -225,6 +247,7 @@ export async function touristRequest(user: MobileUser, id: string) {
     contactPhone: request.contactPhone,
     typical,
     canClose: request.status === "OPEN",
+    booking: await tripBooking(offers.find((o) => o.status === "ACCEPTED")?.id),
     offers: offers.map((offer) => {
       const custom = offer.listing.status === "CUSTOM";
       const bookable = (offer.listing.status === "LIVE" || custom) && offer.vendor.verificationStatus === "APPROVED";
@@ -312,6 +335,7 @@ export async function vendorRequest(user: MobileUser, id: string) {
     canMessage: mayAct || mine?.status === "ACTIVE" || mine?.status === "ACCEPTED",
     questionsLeft: Math.max(0, MAX_QUESTIONS_PER_VENDOR - asked),
     needsItinerary: isTour,
+    booking: await tripBooking(mine?.status === "ACCEPTED" ? mine.id : undefined),
     myOffer: mine
       ? {
           id: mine.id,

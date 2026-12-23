@@ -5,6 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { ItineraryPdfButton } from "@/components/itinerary-pdf";
 import { Questions } from "@/components/questions";
 import { RequestDetails } from "@/components/request-details";
+import { TravellerFinish, VendorFinish } from "@/components/trip-finish";
 import { colors } from "@/components/theme";
 import { offerTone } from "@/components/request-card";
 import { Avatar, Badge, Button, Card, Empty, Heading, Loading, Muted, Notice, Screen } from "@/components/ui";
@@ -117,7 +118,8 @@ function TouristScreen({ view, posted, refreshing, refresh, reload }: Props<Tour
           Your trip is posted! Verified vendors are being told now. Offers usually arrive within a few hours. Pull down to refresh.
         </Notice>
       )}
-      {accepted && (
+      {accepted && view.booking && <TravellerFinish booking={view.booking} vendorName={accepted.vendorName} onChanged={reload} />}
+      {accepted && view.booking?.status === "CONFIRMED" && (
         <Notice tone="good">
           {`Booked with ${accepted.vendorName} for ${accepted.priceLabel}. They have your phone number (${view.contactPhone}) and will contact you. You can also see the booking on the website.`}
         </Notice>
@@ -277,6 +279,8 @@ function VendorScreen({ view, refreshing, refresh, reload }: Props<VendorView>) 
     <Screen onRefresh={refresh} refreshing={refreshing}>
       {!view.approved && <Notice tone="warn">Your business is waiting for approval. You can send offers once it is approved.</Notice>}
       {action.error ? <Notice tone="error">{action.error}</Notice> : null}
+
+      {view.booking && <VendorFinish booking={view.booking} onChanged={reload} />}
 
       <RequestDetails
         request={request}

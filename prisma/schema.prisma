@@ -512,6 +512,9 @@ model Booking {
   cancelledAt  DateTime?
   respondedAt  DateTime?
   confirmedAt  DateTime?
+  // When the vendor said the trip is done. The traveller then confirms it, or it
+  // completes on its own a few days later.
+  vendorDoneAt DateTime?
   createdAt    DateTime      @default(now())
   review       Review?
 

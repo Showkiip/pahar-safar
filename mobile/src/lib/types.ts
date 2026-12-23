@@ -67,11 +67,24 @@ export type TouristOffer = {
   canAccept: boolean;
 };
 
+// The booking made from the chosen offer, and what each side can do to finish the trip.
+export type TripBooking = {
+  id: string;
+  status: "REQUESTED" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+  statusLabel: string;
+  doneByVendor: boolean;
+  autoCompleteOn: string | null;
+  canConfirm: boolean;
+  canMarkDone: boolean;
+  reviewed: boolean;
+};
+
 export type TouristView = {
   as: "tourist";
   request: RequestSummary;
   contactPhone: string;
   typical: string | null;
+  booking: TripBooking | null;
   canClose: boolean;
   offers: TouristOffer[];
   questions: Question[];
@@ -81,6 +94,7 @@ export type VendorView = {
   as: "vendor";
   request: RequestSummary;
   typical: string | null;
+  booking: TripBooking | null;
   approved: boolean;
   listings: { id: string; title: string }[];
   canOffer: boolean;

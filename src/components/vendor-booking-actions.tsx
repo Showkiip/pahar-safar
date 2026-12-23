@@ -1,5 +1,7 @@
 import type { BookingStatus, CancelStanding } from "@prisma/client";
-import { acceptBooking, completeBooking, declineBooking, vendorCancelBooking } from "@/actions/booking";
+import { acceptBooking, declineBooking, markBookingDone, vendorCancelBooking } from "@/actions/booking";
+import { autoCompleteAt } from "@/lib/booking-done";
+import { formatDate } from "@/lib/format";
 import { t } from "@/lib/strings";
 import { ActionDialog } from "./admin-actions";
 
@@ -8,12 +10,15 @@ export function BookingActions({
   id,
   status,
   ended,
+  doneAt,
   variant,
   standing,
 }: {
   id: string;
   status: BookingStatus;
   ended: boolean;
+  // When this vendor marked the trip done; the guest then confirms it.
+  doneAt: Date | null;
   variant: "icon" | "button";
   // Tells the vendor what this cancellation will do to their record.
   standing: CancelStanding;
@@ -50,9 +55,12 @@ export function BookingActions({
   if (status === "CONFIRMED") {
     return (
       <>
-        {ended && (
+        {doneAt && variant === "button" && (
+          <p className="self-center text-sm text-muted">{v.waitingForGuest(formatDate(autoCompleteAt(doneAt)))}</p>
+        )}
+        {ended && !doneAt && (
           <ActionDialog
-            action={completeBooking.bind(null, id)}
+            action={markBookingDone.bind(null, id)}
             variant={variant}
             tone="primary"
             icon="check"

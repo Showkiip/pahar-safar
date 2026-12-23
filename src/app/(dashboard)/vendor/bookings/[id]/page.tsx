@@ -11,6 +11,7 @@ import { BookingActions } from "@/components/vendor-booking-actions";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice, toDateString, todayInPakistan } from "@/lib/format";
 import { asAnswers, asBookedExtras } from "@/lib/listing-content";
+import { autoCompleteBookings } from "@/lib/booking-done-service";
 import { requireVendor } from "@/lib/session";
 import { t } from "@/lib/strings";
 
@@ -21,6 +22,7 @@ type Props = { params: Promise<{ id: string }> };
 export default async function VendorBookingPage({ params }: Props) {
   const { id } = await params;
   const vendor = await requireVendor(`/vendor/bookings/${id}`);
+  await autoCompleteBookings();
   // Scoped to this vendor's listings, so another vendor's booking is simply not found.
   const booking = await prisma.booking.findFirst({
     where: { id, listing: { vendorId: vendor.id } },
@@ -47,7 +49,7 @@ export default async function VendorBookingPage({ params }: Props) {
         title={v.bookingTitle(`#${bookingRef(booking.id)}`)}
         badge={<Badge tone={TONE.booking[booking.status]}>{b.status[booking.status]}</Badge>}
         description={`${v.requestedOn} ${formatDate(booking.createdAt)}`}
-        actions={<><MessageButton kind="BOOKING" refId={booking.id} small={false} /><BookingActions id={booking.id} status={booking.status} ended={ended} variant="button" standing={vendor.cancelStanding} /></>}
+        actions={<><MessageButton kind="BOOKING" refId={booking.id} small={false} /><BookingActions id={booking.id} status={booking.status} ended={ended} doneAt={booking.vendorDoneAt} variant="button" standing={vendor.cancelStanding} /></>}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

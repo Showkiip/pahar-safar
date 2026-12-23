@@ -2,10 +2,12 @@ import type { Prisma } from "@prisma/client";
 import { ListingLink } from "@/components/listing-link";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { completeBooking, submitReview, touristCancelBooking } from "@/actions/booking";
+import { confirmBookingCompleted, submitReview, touristCancelBooking } from "@/actions/booking";
+import { autoCompleteAt } from "@/lib/booking-done";
+import { autoCompleteBookings } from "@/lib/booking-done-service";
 import { ActionDialog } from "@/components/admin-actions";
 import { Icon } from "@/components/admin-icons";
-import { Badge, bookingRef, panelClass, TableToolbar, TONE } from "@/components/admin-ui";
+import { Badge, bookingRef, Callout, panelClass, TableToolbar, TONE } from "@/components/admin-ui";
 import { EmptyState, PageBody, PageHeader } from "@/components/dashboard-ui";
 import { MessageButton } from "@/components/message-button";
 import { ActionForm, SelectInput, SubmitButton, TextArea } from "@/components/form";
@@ -28,6 +30,7 @@ export default async function BookingsPage({ searchParams }: Props) {
   const user = await requireUser("/bookings");
   const b = t.booking;
   const sp = await searchParams;
+  await autoCompleteBookings();
   const mine: Prisma.BookingWhereInput = { touristId: user.id };
   const filters: Record<Tab, Prisma.BookingWhereInput> = {
     active: { ...mine, status: { in: ["REQUESTED", "CONFIRMED"] } },
@@ -112,6 +115,11 @@ export default async function BookingsPage({ searchParams }: Props) {
                       {b.extrasLabel}: {extras.map((e) => `${e.label} (${formatPrice(e.amount)})`).join(", ")}
                     </p>
                   )}
+                  {booking.status === "CONFIRMED" && booking.vendorDoneAt && (
+                    <div className="mt-3">
+                      <Callout tone="blue">{b.vendorSaysDone(formatDate(autoCompleteAt(booking.vendorDoneAt)))}</Callout>
+                    </div>
+                  )}
                   {booking.status === "CANCELLED" && (
                     <p className="mt-2 text-sm text-slate-500">
                       {booking.cancelledBy === "ADMIN" ? b.cancelledByAdmin : booking.cancelledBy === "VENDOR" ? b.cancelledByVendor : b.cancelledByTourist}
@@ -132,13 +140,13 @@ export default async function BookingsPage({ searchParams }: Props) {
                   )}
                   {booking.status === "CONFIRMED" && ended && (
                     <ActionDialog
-                      action={completeBooking.bind(null, booking.id)}
+                      action={confirmBookingCompleted.bind(null, booking.id)}
                       variant="button"
                       tone="primary"
                       icon="check"
                       label={b.markCompleted}
-                      title={t.vendor.completeTitle}
-                      body={t.vendor.completeBody}
+                      title={b.confirmTitle}
+                      body={b.confirmBody}
                       confirmLabel={b.markCompleted}
                       success={b.completedToast}
                     />

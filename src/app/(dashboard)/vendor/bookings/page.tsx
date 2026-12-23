@@ -5,6 +5,7 @@ import { PageBody, PageHeader } from "@/components/dashboard-ui";
 import { BookingActions } from "@/components/vendor-booking-actions";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPrice, toDateString, todayInPakistan } from "@/lib/format";
+import { autoCompleteBookings } from "@/lib/booking-done-service";
 import { requireVendor } from "@/lib/session";
 import { t } from "@/lib/strings";
 
@@ -17,6 +18,7 @@ type Props = { searchParams: Promise<{ status?: string; q?: string; page?: strin
 
 export default async function VendorBookingsPage({ searchParams }: Props) {
   const vendor = await requireVendor("/vendor/bookings");
+  await autoCompleteBookings();
   const v = t.vendor;
   const sp = await searchParams;
   const { q, page } = listParams(sp);
@@ -96,7 +98,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
             <Td>
               <RowActions>
                 <IconLink href={`/vendor/bookings/${booking.id}`} icon="view" label={v.viewBooking} />
-                <BookingActions id={booking.id} status={booking.status} ended={toDateString(booking.endDate) <= today} variant="icon" standing={vendor.cancelStanding} />
+                <BookingActions id={booking.id} status={booking.status} ended={toDateString(booking.endDate) <= today} doneAt={booking.vendorDoneAt} variant="icon" standing={vendor.cancelStanding} />
               </RowActions>
             </Td>
           </Tr>
