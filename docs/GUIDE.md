@@ -105,7 +105,9 @@ You can also preview the app in a browser at `http://localhost:8090`.
 
 ## 3. Sample accounts
 
-All sample accounts use the password **`password123`**.
+All sample accounts use the password **`password123`**. The admin and moderator accounts
+are asked to set up two-step sign-in the first time they sign in (see section 5). To go back
+to no setup locally, run `node scripts/reset-two-factor.mjs admin@paharsafar.test`.
 
 | Who | Email |
 | --- | --- |
@@ -166,6 +168,32 @@ from the database on every request, so a change applies on the next page load.
   password. Nobody can find out who has an account.
 - **Forgot password** always gives the same answer. Reset links work once, for 30 minutes.
 - A password reset, a password change or "Sign out of all devices" ends every other session.
+
+**Two-step sign-in for staff**
+
+- Every admin and moderator needs a code from an authenticator app (Google Authenticator,
+  Microsoft Authenticator, 1Password and so on) as well as the password. Travellers and
+  vendors do not.
+- A staff member without it is sent to **`/account/two-factor`** at sign-in. Until it is on,
+  they are treated as a traveller everywhere and cannot open the admin area. Setup shows a
+  QR code and the same key as text, then asks for one code.
+- Turning it on shows **10 backup codes** once. Each works once instead of an app code. Only
+  a hash of each is stored. On the same page, a staff member can make 10 new ones (the old
+  ones stop working); it asks for a current app code first.
+- Turning it on ends every session, so the person signs in again with password and code.
+- At sign-in, the code box appears after the right password. A code that was already used
+  is refused, so a code seen over someone's shoulder cannot be used again.
+- Wrong codes: 5 per 15 minutes from one address, or 20 per hour in total, then codes are
+  refused for a while. Right codes do not count.
+- The app key is stored encrypted (AES-256-GCM) with a key made from `AUTH_SECRET`.
+  **Changing `AUTH_SECRET` breaks every staff member's two-step sign-in**; they would each
+  need a reset.
+- **Lost phone:** an admin opens **Admin → Users → the person → Reset two-step sign-in**.
+  The person sets it up again at their next sign-in, and gets a notification. Nobody can
+  reset their own.
+- **The only admin lost both phone and backup codes:** from your computer, run
+  `DATABASE_URL="<database>" node scripts/reset-two-factor.mjs person@example.com`.
+- Staff cannot sign in to the mobile app; they use the website.
 
 **Protection against abuse**
 
@@ -622,6 +650,8 @@ through `/api/mobile`, so the website must be running.
   only a hash of the token.
 - Signing out ends that token.
 - New accounts and identity checks are made on the website for now.
+- Admins and moderators cannot sign in to the app; it tells them to use the website, which
+  asks for their two-step code.
 
 ### Where to change the app
 
@@ -762,6 +792,7 @@ The schema is `prisma/schema.prisma`.
 | 0009 | When the vendor marked a trip done |
 | 0010 | An index for the 7-day auto-complete |
 | 0011 | Reported problems: the "In dispute" state and the Dispute table |
+| 0012 | Two-step sign-in for staff: the app key on User and the BackupCode table |
 
 **Making a schema change**
 
@@ -781,7 +812,7 @@ The settings go in `.env`, which is not in git. `.env.example` lists them all.
 | Name | Needed | What it is |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | MySQL connection |
-| `AUTH_SECRET` | Yes | Random secret for sessions and signed links (`openssl rand -base64 32`) |
+| `AUTH_SECRET` | Yes | Random secret for sessions, signed links and the staff two-step keys (`openssl rand -base64 32`). Changing it signs everyone out and breaks staff two-step sign-in |
 | `AUTH_TRUST_HOST` | Yes | `true` |
 | `NEXT_PUBLIC_SITE_URL` | Yes | The real domain in production |
 | `STORAGE_DIR` | Yes | Upload folder; in production, an absolute path outside the app |
@@ -848,6 +879,8 @@ Do these in order, once, right before the first release:
    - `0010_booking_auto_complete_index`: an index for trips that complete on their own.
    - `0011_booking_disputes`: the `DISPUTED` booking status and the `Dispute` table, for
      Report a problem.
+   - `0012_staff_two_factor`: three columns on `User` and the `BackupCode` table, for staff
+     two-step sign-in.
    - Any newer migration in `prisma/migrations/` merged after this list was written.
    All of them only add things, so they are safe while the old code is still running.
    Check with `DATABASE_URL="<live database>" npx prisma migrate status`: it must say the
@@ -858,6 +891,8 @@ Do these in order, once, right before the first release:
    With `CHECK_MIGRATIONS=1` set in hPanel, the build stops if a migration is still pending.
 4. **Smoke test**, as in step 4 below, and also: as a traveller, report a problem on a trip the
    vendor marked done; as an admin, see it under **Problems reported**.
+5. **Every admin and moderator sets up two-step sign-in** at their first sign-in after the
+   release. Do yours first, and keep your backup codes somewhere safe off the computer.
 
 ### Deploy checklist (every release after that)
 
@@ -978,4 +1013,6 @@ The final tabs will be **Explore, Trips, Post, Messages, Account**.
 | Port 8090 already in use | Another Expo is running. Stop it first, and never stop the one on 8081 |
 | Email links do not arrive in development | Expected: without `SMTP_URL`, the link is shown on the page |
 | A vendor cannot send offers | Check their identity check is approved, the request is open, they have offers left today, and their listing or business type matches |
+| A staff member lost their phone | Another admin: **Admin → Users → the person → Reset two-step sign-in**. The only admin: `node scripts/reset-two-factor.mjs` (section 5) |
+| A staff member's codes are always "not right" | The phone's clock is off. Turn on automatic date and time on the phone |
 | A traveller cannot post | Check the email is confirmed, the identity check is submitted, and they are within the daily and open-request limits. The screen says which one applies |
