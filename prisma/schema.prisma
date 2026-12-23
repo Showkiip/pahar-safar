@@ -213,6 +213,12 @@ model User {
   suspendedReason   String?              @db.Text
   // Off means in-app only: no WhatsApp or email.
   notifyExternal    Boolean              @default(true)
+  // Two-step sign-in, required for staff. The authenticator key is stored encrypted
+  // (see secret-box.ts). It is set while setting up, and counts once totpEnabledAt is set.
+  totpSecret        String?              @db.VarChar(255)
+  totpEnabledAt     DateTime?
+  // The last 30-second step a code was accepted for, so a code cannot be used twice.
+  totpLastStep      Int?
   createdAt         DateTime             @default(now())
   vendor            Vendor?
   bookings          Booking[]
@@ -226,6 +232,19 @@ model User {
   conversations     ConversationMember[]
   messages          Message[]
   mobileSessions    MobileSession[]
+  backupCodes       BackupCode[]
+}
+
+// One-time codes for staff who lost their authenticator. Only a hash is stored.
+model BackupCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique @db.Char(64)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 // Single-use links sent by email. Only a SHA-256 hash of the token is stored, so a
