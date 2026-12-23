@@ -10,7 +10,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const notFound = () => new Response("Not found", { status: 404 });
   const { id } = await params;
   const search = new URL(request.url).searchParams;
-  const userId = search.has("s") ? signedItineraryUser(id, search) : (await getCurrentUser())?.id;
+  let userId = search.has("s") ? signedItineraryUser(id, search) : (await getCurrentUser())?.id;
+  // A signed link is only as good as the account: a suspended person loses it at once.
+  if (userId && search.has("s")) {
+    const holder = await prisma.user.findUnique({ where: { id: userId }, select: { suspendedAt: true } });
+    if (!holder || holder.suspendedAt) userId = null;
+  }
   if (!userId) return notFound();
 
   const offer = await prisma.offer.findUnique({
