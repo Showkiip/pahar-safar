@@ -27,6 +27,7 @@ export default async function AdminBookingPage({ params }: Props) {
       package: { select: { name: true, tier: true } },
       offer: { select: { requestId: true } },
       review: { select: { rating: true, text: true, hidden: true } },
+      dispute: { select: { id: true, outcome: true } },
     },
   });
   if (!booking) notFound();
@@ -63,6 +64,17 @@ export default async function AdminBookingPage({ params }: Props) {
     >
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
+          {booking.dispute && (
+            <Callout tone="amber" title={booking.dispute.outcome ? a.disputeAdmin.outcome[booking.dispute.outcome] : a.disputeAdmin.title}>
+              {can(me.role, "disputes.manage") ? (
+                <Link href={`/admin/disputes/${booking.dispute.id}`} className="font-medium underline">
+                  {a.disputeAdmin.title}
+                </Link>
+              ) : (
+                booking.status === "DISPUTED" && a.disputeAdmin.open
+              )}
+            </Callout>
+          )}
           {booking.status === "CANCELLED" && booking.cancelledBy && (
             <Callout tone="red" title={`${ab.cancelledBy}: ${ab.actors[booking.cancelledBy]}`}>
               {booking.cancelReason}
@@ -153,7 +165,7 @@ export default async function AdminBookingPage({ params }: Props) {
               sub={booking.tourist.email ?? booking.tourist.phone}
             />
             <div className="mt-4">
-              <DefList items={[[ab.contact, <a key="tel" href={`tel:${booking.contactPhone}`} className="text-accent hover:underline">{booking.contactPhone}</a>]]} />
+              <DefList stacked items={[[ab.contact, <a key="tel" href={`tel:${booking.contactPhone}`} className="whitespace-nowrap text-accent hover:underline">{booking.contactPhone}</a>]]} />
             </div>
           </Panel>
 

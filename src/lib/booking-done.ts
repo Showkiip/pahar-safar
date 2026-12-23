@@ -32,8 +32,16 @@ export function travellerCanConfirm(b: DoneState, today: string) {
   return b.status === "CONFIRMED" && tripEnded(b.endDate, today);
 }
 
+// The traveller may cancel a booking until the vendor says the trip is done. After that
+// the trip has taken place: the traveller confirms it or reports a problem, and staff
+// decide on a cancellation, so a cancel cannot skip the review of a disputed trip.
+export function travellerCanCancel(b: { status: string; vendorDoneAt: Date | null }) {
+  return (b.status === "REQUESTED" || b.status === "CONFIRMED") && b.vendorDoneAt === null;
+}
+
 // A trip the vendor marked done completes on its own once the wait is over, unless
-// the traveller already confirmed it (it is then COMPLETED) or it was cancelled.
+// the traveller already confirmed it (it is then COMPLETED), it was cancelled, or the
+// traveller reported a problem (it is then DISPUTED and staff decide).
 export function shouldAutoComplete(b: { status: string; vendorDoneAt: Date | null }, now = new Date()) {
   return b.status === "CONFIRMED" && b.vendorDoneAt !== null && b.vendorDoneAt <= autoCompleteCutoff(now);
 }

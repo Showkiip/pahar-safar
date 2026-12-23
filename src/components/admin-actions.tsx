@@ -114,6 +114,7 @@ export function ActionDialog({
   success,
   then,
   children,
+  dialogIcon,
   ...trigger
 }: Trigger & {
   action: FormAction;
@@ -127,6 +128,8 @@ export function ActionDialog({
   then?: string;
   // Extra fields for the dialog's form.
   children?: ReactNode;
+  // The icon at the top of the dialog. Defaults to a check, or a stop sign for danger.
+  dialogIcon?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(0);
@@ -165,6 +168,7 @@ export function ActionDialog({
             reason={reason}
             success={success}
             then={then}
+            icon={dialogIcon}
             onClose={() => dialog.current?.close()}
           >
             {children}
@@ -184,6 +188,7 @@ function DialogForm({
   reason,
   success,
   then,
+  icon,
   onClose,
   children,
 }: {
@@ -195,6 +200,7 @@ function DialogForm({
   reason?: boolean | { label?: string; hint?: string };
   success?: string;
   then?: string;
+  icon?: string;
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -229,7 +235,7 @@ function DialogForm({
             confirmTone === "danger" ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-600"
           }`}
         >
-          <Icon name={confirmTone === "danger" ? "ban" : "check"} className="h-5 w-5" />
+          <Icon name={icon ?? (confirmTone === "danger" ? "ban" : "check")} className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
           <h2 id={`${id}-title`} className="text-base font-semibold text-slate-900">

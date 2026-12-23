@@ -70,13 +70,17 @@ export type TouristOffer = {
 // The booking made from the chosen offer, and what each side can do to finish the trip.
 export type TripBooking = {
   id: string;
-  status: "REQUESTED" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+  status: "REQUESTED" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "DISPUTED";
   statusLabel: string;
   doneByVendor: boolean;
   autoCompleteOn: string | null;
   canConfirm: boolean;
   canMarkDone: boolean;
   reviewed: boolean;
+  // Reporting a problem after the vendor marked the trip done.
+  canReport: boolean;
+  inDispute: boolean;
+  resolutionNote: string | null;
 };
 
 export type TouristView = {

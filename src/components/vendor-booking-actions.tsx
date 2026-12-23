@@ -52,6 +52,9 @@ export function BookingActions({
       </>
     );
   }
+  if (status === "DISPUTED") {
+    return variant === "button" ? <p className="max-w-md self-center text-sm text-muted">{v.inDispute}</p> : null;
+  }
   if (status === "CONFIRMED") {
     return (
       <>

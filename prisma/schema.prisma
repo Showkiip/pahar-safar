@@ -100,6 +100,14 @@ enum BookingStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
+  // The traveller reported a problem after the vendor marked the trip done. It does not
+  // complete on its own; staff resolve it as completed or cancelled.
+  DISPUTED
+}
+
+enum DisputeOutcome {
+  COMPLETED
+  CANCELLED
 }
 
 enum PostStatus {
@@ -209,6 +217,8 @@ model User {
   vendor            Vendor?
   bookings          Booking[]
   reviews           Review[]
+  disputesOpened    Dispute[]            @relation("DisputeOpenedBy")
+  disputesResolved  Dispute[]            @relation("DisputeResolvedBy")
   notifications     Notification[]
   tripRequests      TripRequest[]
   kyc               Kyc?
@@ -517,11 +527,31 @@ model Booking {
   vendorDoneAt DateTime?
   createdAt    DateTime      @default(now())
   review       Review?
+  dispute      Dispute?
 
   @@index([touristId])
   @@index([listingId, status])
   // Finds trips the vendor marked done that are due to complete on their own.
   @@index([status, vendorDoneAt])
+}
+
+// A problem the traveller reported on a trip the vendor marked done. One per booking.
+model Dispute {
+  id           String          @id @default(cuid())
+  bookingId    String          @unique
+  booking      Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  openedById   String
+  openedBy     User            @relation("DisputeOpenedBy", fields: [openedById], references: [id])
+  reason       String          @db.Text
+  createdAt    DateTime        @default(now())
+  // Set when staff resolve it, with a note both sides see.
+  outcome      DisputeOutcome?
+  note         String?         @db.Text
+  resolvedById String?
+  resolvedBy   User?           @relation("DisputeResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+
+  @@index([resolvedAt, createdAt])
 }
 
 // A tourist describes a trip and approved vendors send offers. The tourist picks
@@ -577,25 +607,25 @@ model RequestQuestion {
 }
 
 model Offer {
-  id        String      @id @default(cuid())
-  requestId String
-  request   TripRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  vendorId  String
-  vendor    Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  id            String      @id @default(cuid())
+  requestId     String
+  request       TripRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  vendorId      String
+  vendor        Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   // The vendor's live listing this offer is for, so reviews land on a real listing.
-  listingId String
-  listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId     String
+  listing       Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
   // Total for the whole trip.
-  price     Int
-  note      String      @db.Text
+  price         Int
+  note          String      @db.Text
   // Day-by-day plan, required on complete tours: typed, or a PDF, or both.
-  itinerary String?     @db.Text
+  itinerary     String?     @db.Text
   // The PDF plan in the private file area: { key, name, size }.
   itineraryFile Json?
-  status    OfferStatus @default(ACTIVE)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  booking   Booking?
+  status        OfferStatus @default(ACTIVE)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  booking       Booking?
 
   @@unique([requestId, vendorId])
   @@index([vendorId, status])

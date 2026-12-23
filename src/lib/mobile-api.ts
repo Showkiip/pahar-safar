@@ -7,6 +7,7 @@ import type { FormState } from "./form";
 import { durationLabel, formatDate, formatPrice, toDateString, todayInPakistan } from "./format";
 import { autoCompleteAt, travellerCanConfirm, vendorCanMarkDone } from "./booking-done";
 import { autoCompleteBookings } from "./booking-done-service";
+import { canReportProblem } from "./disputes";
 import { asStoredItinerary, signedItineraryPath } from "./itinerary-file";
 import { linkTo } from "./mail";
 import { mobileUser } from "./mobile-session";
@@ -203,7 +204,10 @@ function pdfFor(offer: { id: string; itineraryFile: unknown }, userId: string) {
 async function tripBooking(offerId: string | undefined) {
   if (!offerId) return null;
   await autoCompleteBookings();
-  const booking = await prisma.booking.findUnique({ where: { offerId }, include: { review: { select: { id: true } } } });
+  const booking = await prisma.booking.findUnique({
+    where: { offerId },
+    include: { review: { select: { id: true } }, dispute: { select: { outcome: true, note: true } } },
+  });
   if (!booking) return null;
   const today = todayInPakistan();
   return {
@@ -216,6 +220,10 @@ async function tripBooking(offerId: string | undefined) {
     canConfirm: travellerCanConfirm(booking, today),
     canMarkDone: vendorCanMarkDone(booking, today),
     reviewed: !!booking.review,
+    canReport: canReportProblem(booking),
+    // A reported problem: open while DISPUTED, then the note staff left when resolving it.
+    inDispute: booking.status === "DISPUTED",
+    resolutionNote: booking.dispute?.outcome ? booking.dispute.note : null,
   };
 }
 

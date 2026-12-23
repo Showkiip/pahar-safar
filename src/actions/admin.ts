@@ -9,6 +9,7 @@ import { normalizePhone } from "@/lib/format";
 import { refreshListingRating, refreshVendor } from "@/lib/metrics";
 import { notify } from "@/lib/notifications";
 import { ASSIGNABLE_ROLES } from "@/lib/permissions";
+import { resolveDisputeFor } from "@/lib/dispute-service";
 import { requirePermission } from "@/lib/session";
 import { deletePrivateDocument, deletePublicFile } from "@/lib/storage";
 import { t } from "@/lib/strings";
@@ -339,4 +340,12 @@ export async function adminCloseTripRequest(requestId: string, _: FormState, fd:
   await Promise.all(declined.map((o) => notify(o.vendor.userId, "offerNotChosen", { trip }, `/vendor/requests/${requestId}`)));
   revalidatePath("/", "layout");
   return {};
+}
+
+// Resolves a reported problem as completed or cancelled, with a note both sides see.
+export async function resolveDispute(disputeId: string, outcome: "COMPLETED" | "CANCELLED", _: FormState, fd: FormData): Promise<FormState> {
+  const me = await requirePermission("disputes.manage", "/admin/disputes");
+  const result = await resolveDisputeFor({ id: me.id }, disputeId, outcome, fd);
+  if (!result.error && !result.fieldErrors) revalidatePath("/", "layout");
+  return result;
 }

@@ -1,10 +1,13 @@
 import { asChatAttachments } from "@/lib/chat-attachments";
 import { memberConversation } from "@/lib/chat";
 import { prisma } from "@/lib/db";
+import { conversationHasDispute } from "@/lib/dispute-service";
+import { can } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
 import { readPrivateDocument } from "@/lib/storage";
 
-// Chat photos and PDFs are private: only the two people in the conversation get them.
+// Chat photos and PDFs are private: only the two people in the conversation get them,
+// and staff handling a reported problem on that trip.
 export async function GET(_: Request, { params }: { params: Promise<{ messageId: string; index: string }> }) {
   const notFound = () => new Response("Not found", { status: 404 });
   const user = await getCurrentUser();
@@ -12,7 +15,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ messageId:
 
   const { messageId, index } = await params;
   const message = await prisma.message.findUnique({ where: { id: messageId }, select: { conversationId: true, attachments: true } });
-  if (!message || !(await memberConversation(message.conversationId, user.id))) return notFound();
+  if (!message) return notFound();
+  const allowed =
+    (await memberConversation(message.conversationId, user.id)) ||
+    // Staff deciding a reported problem may see the evidence in that trip's chats.
+    (can(user.role, "disputes.manage") && (await conversationHasDispute(message.conversationId)));
+  if (!allowed) return notFound();
 
   const file = asChatAttachments(message.attachments)[Number(index)];
   const body = file && (await readPrivateDocument(file.key).catch(() => null));
