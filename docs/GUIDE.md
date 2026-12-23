@@ -820,6 +820,41 @@ The unit tests, in `src/lib/*.test.ts`, are the ones to keep running before ever
 
 See [DEPLOY.md](../DEPLOY.md) for the Hostinger steps.
 
+### Deploy checklist (every release)
+
+Hostinger redeploys the site **on every push to `main`**. Merging a pull request into `main`
+is the deploy. So the database steps come **before** the merge.
+
+1. **Back up the production database, and check that the backup opens.**
+   - In hPanel, go to **Databases → phpMyAdmin**, open the database, then **Export → Quick → SQL →
+     Export**. Or, from your computer (your IP must be allowed under **Remote MySQL**):
+     `mysqldump --single-transaction --no-tablespaces -h HOST -u USER -p DATABASE > backup-YYYY-MM-DD.sql`
+   - Check the file. It should not be empty, and its last line should say `-- Dump completed`.
+   - Prove it opens: load it into a scratch database on your computer, then count the tables:
+     ```bash
+     mysql -uroot --socket="$HOME/.pahar-safar/mysql.sock" -e "CREATE DATABASE restore_test"
+     mysql -uroot --socket="$HOME/.pahar-safar/mysql.sock" restore_test < backup-YYYY-MM-DD.sql
+     mysql -uroot --socket="$HOME/.pahar-safar/mysql.sock" -e "SHOW TABLES FROM restore_test; DROP DATABASE restore_test"
+     ```
+   - Keep the file somewhere safe, off the server.
+2. **Run the migrations on production:**
+   `DATABASE_URL="<live database>" npm run db:migrate`. This release adds
+   `0009_booking_vendor_done` (a new `Booking.vendorDoneAt` column) and
+   `0010_booking_auto_complete_index` (an index). Both only add things, so they are safe
+   while the old code is still running.
+3. **Deploy the new code:** merge the pull request into `main`, or push to `main`. Hostinger
+   rebuilds and restarts by itself. Watch the build in hPanel until it finishes.
+   If Hostinger deploys from the `production` branch instead (the safer setup in
+   [AUTOMATION.md](AUTOMATION.md)), merging does not deploy. Run **Actions → Release to
+   production** after steps 1 and 2 instead.
+4. **Smoke test on the live site:**
+   - Sign in as a **traveller**, a **vendor** and an **admin**. Each lands on their dashboard.
+   - As staff, open **Admin → Identity checks** and open a KYC document. It shows, and opens in
+     its own sandboxed viewer.
+   - As a traveller, **post a trip request**. As a vendor who matches it, **send an offer**.
+     The traveller sees "Offer sent" on it.
+   - If anything fails, restore the backup from step 1 and redeploy the previous commit.
+
 **Website**
 
 1. Create the MySQL database.
@@ -840,7 +875,7 @@ in-app "delete my account" option. These are planned in [What comes next](#26-wh
 
 ## 25. History: what was built, in order
 
-All work is on the branch `feature/accounts-kyc`, in
+This work was merged into `main` in
 [pull request #2](https://github.com/Showkiip/pahar-safar/pull/2).
 
 | # | Commit | What it added |
