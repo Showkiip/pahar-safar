@@ -824,6 +824,9 @@ is the deploy. So the database steps come **before** the merge.
    while the old code is still running.
 3. **Deploy the new code:** merge the pull request into `main`, or push to `main`. Hostinger
    rebuilds and restarts by itself. Watch the build in hPanel until it finishes.
+   If Hostinger deploys from the `production` branch instead (the safer setup in
+   [AUTOMATION.md](AUTOMATION.md)), merging does not deploy. Run **Actions → Release to
+   production** after steps 1 and 2 instead.
 4. **Smoke test on the live site:**
    - Sign in as a **traveller**, a **vendor** and an **admin**. Each lands on their dashboard.
    - As staff, open **Admin → Identity checks** and open a KYC document. It shows, and opens in
