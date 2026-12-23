@@ -93,9 +93,9 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
               <p className="max-w-[10rem] truncate">{dispute.booking.listing.vendor.displayName}</p>
             </Td>
             <Td className="whitespace-nowrap">{formatDate(dispute.createdAt)}</Td>
-            <Td>
+            <Td className="whitespace-nowrap">
               {dispute.outcome ? (
-                <Badge tone={dispute.outcome === "COMPLETED" ? "green" : "red"}>{d.outcome[dispute.outcome]}</Badge>
+                <Badge tone={dispute.outcome === "COMPLETED" ? "green" : "red"}>{d.outcomeShort[dispute.outcome]}</Badge>
               ) : (
                 <Badge tone="violet">{d.open}</Badge>
               )}

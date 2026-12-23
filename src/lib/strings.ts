@@ -1485,6 +1485,8 @@ const en = {
       noteError: (min: number, max: number) => `Write a note of ${min} to ${max} characters.`,
       resolvedToast: "Resolved. Both sides were told.",
       outcome: { COMPLETED: "Resolved: trip completed", CANCELLED: "Resolved: trip cancelled" },
+      // Shorter, for the list: the Resolved tab already says it was resolved.
+      outcomeShort: { COMPLETED: "Trip completed", CANCELLED: "Trip cancelled" },
       resolvedBy: (name: string, date: string) => `By ${name} on ${date}`,
     },
     bookingAdmin: {
