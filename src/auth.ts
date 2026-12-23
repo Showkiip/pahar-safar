@@ -2,6 +2,7 @@ import type { Role } from "@prisma/client";
 import NextAuth, { type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { checkCredentials } from "@/lib/credentials";
+import { clientIp } from "@/lib/rate-limit";
 import { prisma } from "@/lib/db";
 
 declare module "next-auth" {
@@ -22,7 +23,8 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     Credentials({
       credentials: { identifier: {}, password: {} },
       async authorize(credentials) {
-        const result = await checkCredentials(String(credentials?.identifier ?? ""), String(credentials?.password ?? ""));
+        const ip = await clientIp();
+        const result = await checkCredentials(String(credentials?.identifier ?? ""), String(credentials?.password ?? ""), ip);
         return result.ok ? result.user : null;
       },
     }),

@@ -8,7 +8,9 @@ import type { FormState } from "@/lib/form";
 import { normalizePhone } from "@/lib/format";
 import { refreshListingRating, refreshVendor } from "@/lib/metrics";
 import { notify } from "@/lib/notifications";
+import { accountKey } from "@/lib/login-lock";
 import { ASSIGNABLE_ROLES } from "@/lib/permissions";
+import { clearRateLimit } from "@/lib/rate-limit";
 import { resolveDisputeFor } from "@/lib/dispute-service";
 import { requirePermission } from "@/lib/session";
 import { deletePrivateDocument, deletePublicFile } from "@/lib/storage";
@@ -136,10 +138,14 @@ export async function setUserRole(userId: string, _: FormState, fd: FormData): P
   return { notice: a.users.roleSaved };
 }
 
-// Lifts a lock from too many wrong passwords before the 15 minutes are up.
+// Lifts the account-wide lock from too many wrong passwords, and clears its counter so
+// the next slip does not lock it again. A pause for one address ends on its own after
+// 15 minutes, or at once when the owner resets their password.
 export async function unlockUser(userId: string): Promise<FormState> {
   await requirePermission("users.manageRoles", "/admin/users");
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordChangedAt: true } });
   await prisma.user.updateMany({ where: { id: userId }, data: { failedLogins: 0, lockedUntil: null } });
+  if (user) await clearRateLimit(accountKey(userId, user.passwordChangedAt));
   revalidatePath("/admin/users");
   return {};
 }

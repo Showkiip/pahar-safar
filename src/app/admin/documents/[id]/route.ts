@@ -5,7 +5,9 @@ import { readPrivateDocument } from "@/lib/storage";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
-  if (!can(user?.role, "listings.review")) return new Response("Not found", { status: 404 });
+  // Business registrations and licences are identity papers too: the same staff who
+  // open KYC files may open them, and nobody else.
+  if (!can(user?.role, "kyc.review")) return new Response("Not found", { status: 404 });
 
   const { id } = await params;
   const doc = await prisma.vendorDocument.findUnique({ where: { id } });
