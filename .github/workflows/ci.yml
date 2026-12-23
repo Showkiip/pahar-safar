@@ -1,9 +1,13 @@
 name: CI
 
-# Runs on every push and every pull request. Branch protection on main requires the
-# "CI passed" check, so a PR cannot be merged while anything here fails.
+# Runs once per pull request (on each new commit to it), and on every push to main so
+# the merged commit has its own "CI passed" result for the Release to production button.
+# Pushes to other branches are not run twice: their pull request run covers them.
+# Branch protection on main requires the "CI passed" check, so a PR cannot be merged
+# while anything here fails.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:

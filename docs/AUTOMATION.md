@@ -22,7 +22,7 @@ session and for every agent. It also keeps Claude away from `.env` and the priva
 
 They live in `.github/workflows/`.
 
-- **`ci.yml`: checks on every push and pull request.** It installs everything and runs the lint and
+- **`ci.yml`: checks every pull request once, and every push to `main`.** It installs everything and runs the lint and
   type check (`npm run lint`), all tests (`npm test`), the website build, and the app's lint and
   type check. The final check is called **CI passed**. With branch protection on (below), a PR
   cannot be merged until it is green.
