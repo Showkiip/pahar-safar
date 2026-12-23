@@ -1,17 +1,24 @@
 name: CI
 
+# Runs on every push and every pull request. Branch protection on main requires the
+# "CI passed" check, so a PR cannot be merged while anything here fails.
 on:
-  pull_request:
   push:
-    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
+# A newer push to the same branch cancels the older, still-running check.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   website:
-    name: Website (tests, types, build)
+    name: Website (lint, types, tests, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       # Placeholders: the build and tests never connect to a database or send mail.
       DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/ci
@@ -24,15 +31,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npx prisma generate
-      - run: npm test
-      - run: npm run lint
-      - run: npm run build
+      - name: Install
+        run: npm ci
+      - name: Generate the Prisma client
+        run: npx prisma generate
+      - name: Lint and type check (npm run lint = tsc --noEmit)
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
 
   app:
-    name: Mobile app (types, lint)
+    name: Mobile app (lint, types)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: mobile
@@ -43,6 +56,23 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx expo lint
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npx expo lint
+      - name: Type check
+        run: npx tsc --noEmit
+
+  # One check to require in branch protection, so new jobs above need no settings change.
+  passed:
+    name: CI passed
+    needs: [website, app]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All checks passed
+        run: |
+          if [ "${{ needs.website.result }}" != "success" ] || [ "${{ needs.app.result }}" != "success" ]; then
+            echo "Website: ${{ needs.website.result }}, app: ${{ needs.app.result }}"
+            exit 1
+          fi
