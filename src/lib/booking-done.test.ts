@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AUTO_COMPLETE_DAYS, autoCompleteAt, autoCompleteCutoff, travellerCanConfirm, vendorCanMarkDone } from "./booking-done";
+import { AUTO_COMPLETE_DAYS, autoCompleteAt, autoCompleteCutoff, travellerCanCancel, travellerCanConfirm, vendorCanMarkDone } from "./booking-done";
 
 const end = new Date("2027-01-05T00:00:00Z");
 
@@ -22,4 +22,14 @@ test("a trip marked done completes on its own after the wait", () => {
   assert.equal(autoCompleteAt(done).toISOString(), `2027-01-${String(6 + AUTO_COMPLETE_DAYS).padStart(2, "0")}T10:00:00.000Z`);
   assert.ok(done < autoCompleteCutoff(autoCompleteAt(done)) === false);
   assert.ok(done <= autoCompleteCutoff(autoCompleteAt(done)));
+});
+
+test("the traveller can cancel until the vendor marks the trip done", () => {
+  assert.equal(travellerCanCancel({ status: "REQUESTED", vendorDoneAt: null }), true);
+  assert.equal(travellerCanCancel({ status: "CONFIRMED", vendorDoneAt: null }), true);
+  // Marked done: the trip took place, so only confirm or report a problem remain.
+  assert.equal(travellerCanCancel({ status: "CONFIRMED", vendorDoneAt: new Date("2027-01-06T10:00:00Z") }), false);
+  for (const status of ["DISPUTED", "COMPLETED", "CANCELLED"]) {
+    assert.equal(travellerCanCancel({ status, vendorDoneAt: null }), false, status);
+  }
 });

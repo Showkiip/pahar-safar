@@ -16,12 +16,13 @@ import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.admin.title, robots: { index: false } };
 
-const STATUSES: BookingStatus[] = ["REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED"];
+const STATUSES: BookingStatus[] = ["REQUESTED", "CONFIRMED", "DISPUTED", "COMPLETED", "CANCELLED"];
 const STATUS_COLORS: Record<BookingStatus, { bar: string; pill: string }> = {
   REQUESTED: { bar: "bg-amber-400", pill: "bg-amber-50 text-amber-800 ring-amber-200" },
   CONFIRMED: { bar: "bg-sky-500", pill: "bg-sky-50 text-sky-800 ring-sky-200" },
   COMPLETED: { bar: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
   CANCELLED: { bar: "bg-slate-300", pill: "bg-slate-100 text-slate-700 ring-slate-200" },
+  DISPUTED: { bar: "bg-violet-500", pill: "bg-violet-50 text-violet-800 ring-violet-200" },
 };
 const KYC_PILL: Record<VerificationStatus, string> = {
   UNSUBMITTED: "bg-slate-100 text-slate-700 ring-slate-200",
