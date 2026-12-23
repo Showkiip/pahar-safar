@@ -81,7 +81,7 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
         {disputes.map((dispute) => (
           <Tr key={dispute.id}>
             <Td>
-              <Link href={`/admin/disputes/${dispute.id}`} className="block max-w-[15rem] truncate font-medium text-slate-900 hover:text-accent hover:underline">
+              <Link href={`/admin/disputes/${dispute.id}`} className="block max-w-[13rem] truncate font-medium text-slate-900 hover:text-accent hover:underline">
                 {dispute.booking.listing.title}
               </Link>
               <p className="font-mono text-xs text-slate-500">#{bookingRef(dispute.bookingId)}</p>
