@@ -168,6 +168,19 @@ test("counting lists pass, gaps and long texts are handled", () => {
     assert.equal(kindOf(text), null, text);
   }
   assert.equal(kindOf("0300    1234567"), "PHONE");
+  for (const text of [
+    "Room 5 0300 1234567",
+    "Call 2 0300 1234567",
+    "5 0300-1234567",
+    "Day 1 2 3 4 5 6 7 0300 1234567",
+    "Day 5\n\n\n\n0300 1234567",
+    "0300 -- 1234567",
+    "0300 1234567 5 people",
+  ]) {
+    assert.equal(kindOf(text), "PHONE", text);
+  }
+  assert.equal(kindOf("Day 10 9 8 7 6 5 4 3 2 1"), null);
+  assert.equal(kindOf("Rs 25000 -- 30000 per person, 3500 4500 6000 for groups"), null);
   assert.equal(kindOf("call\n\n0300\t\t 1234567"), "PHONE");
   // A huge text is cut before reading, so it cannot tie up the server.
   const huge = "a.".repeat(500_000);

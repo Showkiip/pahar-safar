@@ -46,7 +46,7 @@ const REPEAT_RE = /(?<![a-z])(double|triple)[\s-]*(\d)/gi;
 
 // Digit groups joined by spaces, dots, dashes, brackets or slashes, as phone numbers
 // are usually written. Commas are not joiners, so "25,000 30,000" stays two prices.
-const RUN_RE = /\+?\d+(?:[\s.\-()/_]{1,3}\d+)*/g;
+const RUN_RE = /\+?\d+(?:[\s.\-()/_]{1,4}\d+)*/g;
 
 // Turns Urdu and Arabic digits, full-width digits, spelled digits and O-for-zero into
 // plain digits, and drops invisible characters used to break up a number.
@@ -71,8 +71,18 @@ function phoneIn(run: string): boolean {
   const digits = groups.join("");
   if (groups.some((g) => g.length >= 10)) return true;
   // Pakistani mobiles: 03xx, 92 3xx, 0092 3xx, or 3xx written in short groups.
-  if (/^(?:0|920?|00920?)3\d{9}$/.test(digits)) return true;
-  if (/^3\d{9}$/.test(digits) && (groups[0]?.length ?? 0) <= 4) return true;
+  // Also inside a longer run, so a stray digit in front ("Room 5 0300 1234567") or after
+  // does not hide it. A mobile number has at most 11 groups.
+  for (let i = 0; i < groups.length; i++) {
+    let joined = "";
+    for (let j = i; j < Math.min(groups.length, i + 11); j++) {
+      joined += groups[j] ?? "";
+      if (joined.length > 13) break;
+      if (/^(?:0|920?|00920?)3\d{9}$/.test(joined)) return true;
+      // Without the 0 or 92, only at the start: "10.30 11.30 12.30" holds 3011301230.
+      if (i === 0 && /^3\d{9}$/.test(joined) && (groups[0]?.length ?? 0) <= 4) return true;
+    }
+  }
   // Landlines (051 ...) and international numbers (+44 ..., 0044 ...).
   if (run.startsWith("+") && digits.length >= 9) return true;
   if (digits.startsWith("0") && digits.length >= 10) return true;
@@ -81,7 +91,7 @@ function phoneIn(run: string): boolean {
   // Counting ("Day 1 2 3 … 10") and repeats ("do do do …") are not numbers.
   if (digits.length >= 9 && groups.every((g) => g.length <= 2) && groups.filter((g) => g.length === 1).length >= 5) {
     const n = groups.map(Number);
-    const counting = n.every((x, i) => i === 0 || x === n[i - 1] + 1);
+    const counting = n.every((x, i) => i === 0 || x === n[i - 1] + 1) || n.every((x, i) => i === 0 || x === n[i - 1] - 1);
     const repeating = n.every((x) => x === n[0]);
     return !counting && !repeating;
   }
