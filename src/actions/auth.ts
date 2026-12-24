@@ -6,6 +6,7 @@ import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn, signOut, unstable_update } from "@/auth";
 import { parseAccountType } from "@/lib/accounts";
+import { deleteAccount } from "@/lib/account-deletion-service";
 import { hasContactDetails } from "@/lib/contact-detection";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
@@ -335,6 +336,15 @@ export async function signOutEverywhereAction(): Promise<FormState> {
   const user = await requireUser("/account/settings");
   await prisma.user.update({ where: { id: user.id }, data: { sessionsRevokedAt: new Date() } });
   await signOut({ redirectTo: "/login" });
+  return {};
+}
+
+// The last step of deleting an account: the page before it explains what goes and what stays.
+export async function deleteAccountAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser("/account/delete");
+  const result = await deleteAccount(user.id, String(fd.get("password") ?? ""), String(fd.get("confirm") ?? ""));
+  if (!result.done) return { error: result.error, fieldErrors: result.fieldErrors };
+  await signOut({ redirectTo: "/account-deleted" });
   return {};
 }
 

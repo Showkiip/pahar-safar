@@ -58,6 +58,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
         lockedUntil: true,
         lastLoginAt: true,
         suspendedAt: true,
+        deletedAt: true,
         kyc: { select: { status: true } },
         _count: { select: { contactBlocks: true } },
       },
@@ -97,7 +98,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
         {users.map((user) => {
           const locked = user.lockedUntil && user.lockedUntil > now;
           const isMe = user.id === me.id;
-          const protectedRow = isMe || user.role === "ADMIN";
+          const protectedRow = isMe || user.role === "ADMIN" || !!user.deletedAt;
           return (
             <Tr key={user.id}>
               <Td>
@@ -117,7 +118,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
               </Td>
               <Td>
                 <div className="flex flex-wrap gap-1">
-                  {user.suspendedAt ? <Badge tone="red">{u.suspended}</Badge> : <Badge tone="green">{u.active}</Badge>}
+                  {user.deletedAt ? <Badge tone="gray">{u.selfDeleted}</Badge> : user.suspendedAt ? <Badge tone="red">{u.suspended}</Badge> : <Badge tone="green">{u.active}</Badge>}
                   {locked && <Badge tone="amber">{a.users.locked}</Badge>}
                   {user.email && !user.emailVerifiedAt && <Badge tone="gray">{a.users.emailPending}</Badge>}
                   {user._count.contactBlocks > 0 && <Badge tone="red">{u.contactBadge(user._count.contactBlocks)}</Badge>}
@@ -135,7 +136,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
               <Td align="right">
                 <RowActions>
                   <IconLink href={`/admin/users/${user.id}`} icon="view" label={a.ui.view} />
-                  {canManage && <IconLink href={`/admin/users/${user.id}#edit`} icon="edit" label={a.ui.edit} />}
+                  {canManage && !user.deletedAt && <IconLink href={`/admin/users/${user.id}#edit`} icon="edit" label={a.ui.edit} />}
                   {canManage && locked && <QuickAction action={unlockUser.bind(null, user.id)} icon="unlock" label={a.users.unlock} />}
                   {canManage && !protectedRow && user.suspendedAt && (
                     <ActionDialog action={reactivateUser.bind(null, user.id)} icon="undo" tone="primary" label={u.reactivate} title={u.reactivateTitle} body={u.reactivateBody} success={u.reactivated} />

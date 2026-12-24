@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { changePasswordAction, signOutEverywhereAction, updateProfileAction } from "@/actions/auth";
 import { savePreferences } from "@/actions/notifications";
 import { PageBody, PageHeader } from "@/components/dashboard-ui";
 import { ActionButton, ActionForm, SubmitButton, TextInput } from "@/components/form";
 import { PasswordInput } from "@/components/password-input";
+import { btnDanger } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { t } from "@/lib/strings";
 
@@ -87,6 +89,12 @@ export default async function SettingsPage() {
             <p className="mb-1 mt-1 text-sm text-muted">{s.sessionsIntro}</p>
             {user.lastLoginAt && <p className="mb-3 text-xs text-muted">{s.lastLogin(when(user.lastLoginAt))}</p>}
             <ActionButton action={signOutEverywhereAction}>{s.signOutEverywhere}</ActionButton>
+          </section>
+
+          <section className={card}>
+            <h2 className="font-semibold">{s.deleteTitle}</h2>
+            <p className="mb-3 mt-1 text-sm text-muted">{s.deleteIntro}</p>
+            <Link href="/account/delete" className={btnDanger}>{s.deleteLink}</Link>
           </section>
         </div>
       </div>

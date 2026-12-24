@@ -16,7 +16,7 @@ export const getCurrentUser = cache(async () => {
     where: { id: session.user.id },
     include: { vendor: true, kyc: { select: { status: true, note: true } } },
   });
-  if (!user || user.suspendedAt) return null;
+  if (!user || user.suspendedAt || user.deletedAt) return null;
   // A password change, a reset or "sign out of all devices" ends every session started before it.
   const validAfter = Math.max(user.passwordChangedAt?.getTime() ?? 0, user.sessionsRevokedAt?.getTime() ?? 0);
   if (session.authAt < validAfter) return null;

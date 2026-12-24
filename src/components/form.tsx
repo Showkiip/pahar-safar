@@ -3,7 +3,7 @@
 import { createContext, startTransition, useActionState, useContext, useState, type FormEvent, type ReactNode } from "react";
 import type { FormAction, FormState } from "@/lib/form";
 import { t } from "@/lib/strings";
-import { btnDark, btnPrimary, btnSecondary, inputClass } from "./ui";
+import { btnDanger, btnDark, btnPrimary, btnSecondary, inputClass } from "./ui";
 
 export type FieldMark = "required" | "optional";
 
@@ -344,7 +344,7 @@ export function CheckGroup({
   );
 }
 
-const VARIANTS = { primary: btnPrimary, secondary: btnSecondary, dark: btnDark };
+const VARIANTS = { primary: btnPrimary, secondary: btnSecondary, dark: btnDark, danger: btnDanger };
 
 export function SubmitButton({
   children,
