@@ -681,6 +681,10 @@ Staff work at `/admin`, in a sidebar layout:
 - **Closing:** "Close: action taken" or "Close: no action", with a note of 10 to 500
   characters. The reporter gets the note, so keep the vendor's private details out of it.
   A report closes once.
+- **Reports are kept:** an account that was reported, or that sent a report, counts as
+  having history, so **Delete** on Admin → Users refuses it (suspend instead). Deleting a
+  listing keeps its reports on the vendor. Self-deleted accounts keep their reports as
+  "Deleted user".
 - Code: rules and tests in `src/lib/reports.ts`, database work in
   `src/lib/report-service.ts`, the buttons in `src/components/report-buttons.tsx`, the app
   route `POST /api/mobile/reports`.

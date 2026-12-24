@@ -5,15 +5,15 @@ import { inputClass } from "@/components/ui";
 import { REPORT_CATEGORIES, REPORT_DETAILS_MAX, REPORT_DETAILS_MIN } from "@/lib/reports";
 import { t } from "@/lib/strings";
 
-function CategorySelect() {
+function CategorySelect({ id }: { id: string }) {
   const r = t.reports;
   return (
     <div className="mt-4">
-      <label htmlFor="report-category" className="mb-1 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1 block text-sm font-medium">
         {r.category}
         <span className="text-danger"> *</span>
       </label>
-      <select id="report-category" name="category" required defaultValue="" className={inputClass}>
+      <select id={id} name="category" required defaultValue="" className={inputClass}>
         <option value="" disabled>
           {r.category}
         </option>
@@ -57,7 +57,7 @@ export function ReportButtons({ listingId, vendorId, signedIn, hidden, returnTo 
         confirmLabel={r.send}
         success={r.sent}
       >
-        <CategorySelect />
+        <CategorySelect id="report-category-listing" />
       </ActionDialog>
       <ActionDialog
         action={sendReport.bind(null, "VENDOR", vendorId)}
@@ -72,7 +72,7 @@ export function ReportButtons({ listingId, vendorId, signedIn, hidden, returnTo 
         confirmLabel={r.send}
         success={r.sent}
       >
-        <CategorySelect />
+        <CategorySelect id="report-category-vendor" />
       </ActionDialog>
     </div>
   );

@@ -1491,7 +1491,7 @@ const en = {
       deleteTitle: "Delete this account?",
       deleteBody: "The account, its identity check and its notifications are removed for good.",
       deleted: "Account deleted.",
-      hasHistory: "This account has bookings, reviews or trip history, so it cannot be deleted. Suspend it instead.",
+      hasHistory: "This account has bookings, reviews, reports or trip history, so it cannot be deleted. Suspend it instead.",
       notAdmins: "Change this admin to another role first.",
       notYourself: "You cannot do this to your own account.",
       selfDeleted: "Deleted by the person",

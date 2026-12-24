@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import { Button, Chip, Field, Heading, Label, Loading, Muted, Notice, Screen } from "@/components/ui";
 import { ApiError } from "@/lib/api";
@@ -18,11 +18,15 @@ export default function Report() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // A quick double tap must not send the report twice.
+  const sending = useRef(false);
 
   if (loadError) return <Screen><Notice tone="error">{loadError}</Notice><Button title="Try again" variant="secondary" onPress={() => reload()} /></Screen>;
   if (!data) return <Loading />;
 
   async function send() {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError("");
     setFieldErrors({});
@@ -34,6 +38,7 @@ export default function Report() {
       if (e instanceof ApiError && Object.keys(e.fieldErrors).length) setFieldErrors(e.fieldErrors);
       else setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }

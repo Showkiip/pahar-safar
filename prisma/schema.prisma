@@ -818,11 +818,12 @@ model Report {
   id           String         @id @default(cuid())
   target       ReportTarget
   vendorId     String
-  vendor       Vendor         @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  // Restrict: an account with reports keeps them; admins suspend it instead of deleting.
+  vendor       Vendor         @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   listingId    String?
   listing      Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
   reporterId   String
-  reporter     User           @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  reporter     User           @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Restrict)
   category     ReportCategory
   details      String         @db.Text
   createdAt    DateTime       @default(now())
