@@ -24,6 +24,7 @@ export default function RootLayout() {
           <Stack.Screen name="chat/[id]" options={{ title: "Chat" }} />
           <Stack.Screen name="offer/[id]" options={{ title: "Your offer", presentation: "modal" }} />
           <Stack.Screen name="delete-account" options={{ title: "Delete account" }} />
+          <Stack.Screen name="report/[id]" options={{ title: "Report", presentation: "modal" }} />
         </Stack>
       </SessionProvider>
     </SafeAreaProvider>
