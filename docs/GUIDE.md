@@ -944,7 +944,14 @@ Do these in order, once, right before the first release:
 
 1. **Back up the production database and check that the backup opens.** Use step 1 of the
    checklist below.
-2. **Run every pending migration on production:**
+2. **Set `NEXT_PUBLIC_SITE_URL` to the real production domain on Hostinger.** In hPanel,
+   open your website → the Node.js app → **Environment variables**. Add or edit
+   `NEXT_PUBLIC_SITE_URL` with the full address, for example `https://paharsafar.com`
+   (with `https://`, no `/` at the end), and save. It is read when the site is built, so it
+   must be set before the release in step 4. Links, sitemaps and emails use it, and it is
+   the one domain whose links are allowed in listings and chat. If it is missing, they point
+   to `localhost`; if it has no `https://`, no link is allowed at all.
+3. **Run migrations 0009 to 0014 on production:**
    `DATABASE_URL="<live database>" npm run db:migrate`. This applies, in order:
    - `0009_booking_vendor_done`: the `Booking.vendorDoneAt` column.
    - `0010_booking_auto_complete_index`: an index for trips that complete on their own.
@@ -959,13 +966,14 @@ Do these in order, once, right before the first release:
    All of them only add things, so they are safe while the old code is still running.
    Check with `DATABASE_URL="<live database>" npx prisma migrate status`: it must say the
    database schema is up to date.
-3. **Release:** on GitHub, **Actions → Release to production → Run workflow** on `main`,
+4. **Release:** on GitHub, **Actions → Release to production → Run workflow** on `main`,
    tick both boxes, and run it. It checks that CI passed, then moves `production` to the
    latest `main` (it creates the branch the first time), and Hostinger builds from it.
    With `CHECK_MIGRATIONS=1` set in hPanel, the build stops if a migration is still pending.
-4. **Smoke test**, as in step 4 below, and also: as a traveller, report a problem on a trip the
-   vendor marked done; as an admin, see it under **Problems reported**.
-5. **Every admin and moderator sets up two-step sign-in** at their first sign-in after the
+5. **Smoke test**, as in step 4 below, and also: as a traveller, report a problem on a trip the
+   vendor marked done; as an admin, see it under **Problems reported**. Open a listing and
+   check that its links and the page address use the real domain, not `localhost`.
+6. **Every admin and moderator sets up two-step sign-in** at their first sign-in after the
    release. Do yours first, and keep your backup codes somewhere safe off the computer.
 
 ### Deploy checklist (every release after that)
