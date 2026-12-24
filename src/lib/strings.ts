@@ -1730,7 +1730,7 @@ const en = {
     title: "Notifications",
     bell: (n: number) => (n ? `Notifications, ${n} unread` : "Notifications"),
     empty: "No notifications yet.",
-    preference: "Send me booking updates on WhatsApp or email",
+    preference: "Send me updates by WhatsApp and email",
     preferenceHint: "You will always see updates here.",
     save: "Save",
     saved: "Saved.",
@@ -1789,7 +1789,7 @@ const en = {
         `${p.name} cancelled ${p.count} confirmed bookings in 90 days. Review the account.`,
       newMessage: (p: NotificationParams) => `New message from ${p.name}: ${p.trip}`,
     },
-    emailSubject: "Update from Pahar Safar",
+    emailFooter: "You get these emails because updates by WhatsApp and email are on in your Pahar Safar account settings. You can turn them off there.",
     open: "Open",
   },
   analytics: {

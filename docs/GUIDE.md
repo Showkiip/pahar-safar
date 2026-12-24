@@ -623,10 +623,29 @@ Every event appears in the bell inside the website, at `/notifications`. For exa
 - an identity check approved or rejected
 - a warning about the vendor's cancellation record
 
-To also send them outside the site, set the WhatsApp and/or email settings. WhatsApp is
-used when the person has a phone number, and email otherwise. Failed sends are not retried.
+Each event is also sent outside the site, by **both** WhatsApp and email:
 
-Code: `src/lib/notifications.ts`.
+- **Email** goes to the person's email address when `SMTP_URL` and `EMAIL_FROM` are set.
+  Each event has its own subject, for example *Booking accepted: "Stone guest house"*.
+- **WhatsApp** goes to the person's phone number (for a booking, the phone given on the
+  booking) when `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` are set. Each event has its own
+  template, for example `pahar_booking_accepted`. Every template must be approved by Meta
+  first: the texts to submit, in English and Roman Urdu, are in
+  [whatsapp-templates.md](whatsapp-templates.md). `WHATSAPP_LANGUAGE` chooses which version is
+  sent: `en` (default) or `ur`.
+- Nothing is sent outside the site when the person turned off "Send me updates by
+  WhatsApp and email" in their account settings.
+- One channel failing does not stop the other. The result is stored on the notification:
+  `deliveryStatus` is `SENT`, `PARTIAL` (one of the two failed), `FAILED` or `SKIPPED`,
+  `deliveryChannel` lists what was tried (`WHATSAPP,EMAIL`) and `deliveryError` says why a
+  send failed. Failed sends are not retried.
+
+To change a text: edit `src/lib/whatsapp-templates.ts`, run `npm run templates:doc` to
+update `docs/whatsapp-templates.md` (a test fails until you do), and submit the changed
+WhatsApp template to Meta again before releasing it.
+
+Code: `src/lib/notifications.ts` (sending), `src/lib/whatsapp-templates.ts` (subjects
+and templates).
 
 ---
 
@@ -854,7 +873,7 @@ a rule there, and it changes on both.
 | PDF plans | `src/lib/itinerary-file.ts` |
 | Mobile API helpers and payloads | `src/lib/mobile-api.ts`, `mobile-session.ts` |
 | Realtime chat (Pusher) | `src/lib/realtime.ts` |
-| Notifications | `src/lib/notifications.ts`, `mail.ts` |
+| Notifications | `src/lib/notifications.ts`, `whatsapp-templates.ts`, `mail.ts` |
 | Accent colour | `src/app/globals.css` |
 
 **Tech stack**
@@ -926,7 +945,8 @@ The settings go in `.env`, which is not in git. `.env.example` lists them all.
 | `NEXT_PUBLIC_SITE_URL` | Yes | The real domain in production |
 | `STORAGE_DIR` | Yes | Upload folder; in production, an absolute path outside the app |
 | `SMTP_URL`, `EMAIL_FROM` | In production | Email for confirmations, password resets and notifications |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | Optional | WhatsApp notifications |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | Optional | WhatsApp notifications (templates must be approved by Meta first, see `docs/whatsapp-templates.md`) |
+| `WHATSAPP_LANGUAGE` | Optional | `en` (default) or `ur`: which approved version of each WhatsApp template is sent |
 | `PUSHER_APP_ID`, `PUSHER_KEY`, `PUSHER_SECRET`, `PUSHER_CLUSTER` | Optional | Instant chat |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Once | Used by `npm run db:setup` to create the first admin |
 
@@ -1014,6 +1034,12 @@ Do these in order, once, right before the first release:
    check that its links and the page address use the real domain, not `localhost`.
 6. **Every admin and moderator sets up two-step sign-in** at their first sign-in after the
    release. Do yours first, and keep your backup codes somewhere safe off the computer.
+7. **WhatsApp templates (only if you use WhatsApp).** Each event now has its own template.
+   Submit all of them from [whatsapp-templates.md](whatsapp-templates.md) in WhatsApp
+   Manager. Until one is approved, that event's WhatsApp sends fail (email still goes). The
+   old single template and `WHATSAPP_TEMPLATE` are no longer used: you can delete that
+   variable in hPanel. Set `WHATSAPP_LANGUAGE=ur` there only once the Roman Urdu versions
+   are approved.
 
 ### Deploy checklist (every release after that)
 
