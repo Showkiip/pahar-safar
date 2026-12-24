@@ -43,7 +43,7 @@ export default async function AdminUserPage({ params }: Props) {
   const u = a.userAdmin;
   const canManage = can(me.role, "users.manage");
   const isMe = user.id === me.id;
-  const protectedUser = isMe || user.role === "ADMIN";
+  const protectedUser = isMe || user.role === "ADMIN" || !!user.deletedAt;
   const roleEditable = can(me.role, "users.manageRoles") && !isMe && user.role !== "VENDOR";
   const now = new Date();
   const locked = user.lockedUntil && user.lockedUntil > now;
@@ -56,7 +56,7 @@ export default async function AdminUserPage({ params }: Props) {
       badge={
         <>
           <Badge tone={TONE.role[user.role]}>{a.roles[user.role]}</Badge>
-          {user.suspendedAt ? <Badge tone="red">{u.suspended}</Badge> : <Badge tone="green">{u.active}</Badge>}
+          {user.deletedAt ? <Badge tone="gray">{u.selfDeleted}</Badge> : user.suspendedAt ? <Badge tone="red">{u.suspended}</Badge> : <Badge tone="green">{u.active}</Badge>}
         </>
       }
       description={[user.email, user.phone].filter(Boolean).join(" · ")}
@@ -105,13 +105,18 @@ export default async function AdminUserPage({ params }: Props) {
     >
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
+          {user.deletedAt && (
+            <Callout tone="blue" title={u.selfDeleted}>
+              {u.selfDeletedHint(formatDate(user.deletedAt))}
+            </Callout>
+          )}
           {user.suspendedAt && (
             <Callout tone="red" title={u.suspendedOn(formatDate(user.suspendedAt))}>
               {user.suspendedReason}
             </Callout>
           )}
 
-          {canManage ? (
+          {canManage && !user.deletedAt ? (
             <Panel title={u.edit} description={u.editHint}>
               <div id="edit" className="scroll-mt-24">
                 <ActionForm action={updateUser.bind(null, user.id)} className="grid gap-4 sm:grid-cols-2">

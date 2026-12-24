@@ -211,6 +211,9 @@ model User {
   // A suspended person cannot sign in. Their bookings and reviews stay for the record.
   suspendedAt       DateTime?
   suspendedReason   String?              @db.Text
+  // Set when the person deletes their account. The row stays, without name, email, phone
+  // or files, so bookings and reviews keep a "Deleted user" to point to.
+  deletedAt         DateTime?
   // Off means in-app only: no WhatsApp or email.
   notifyExternal    Boolean              @default(true)
   // Two-step sign-in, required for staff. The authenticator key is stored encrypted

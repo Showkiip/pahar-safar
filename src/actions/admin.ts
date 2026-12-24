@@ -198,8 +198,9 @@ export async function updateUser(userId: string, _: FormState, fd: FormData): Pr
 // cannot lose its admins by accident. Demote an admin first.
 async function guardTarget(meId: string, userId: string) {
   if (meId === userId) return { error: a.userAdmin.notYourself };
-  const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, vendor: { select: { id: true } } } });
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, deletedAt: true, vendor: { select: { id: true } } } });
   if (!target) return { error: a.stale };
+  if (target.deletedAt) return { error: a.userAdmin.isDeleted };
   if (target.role === "ADMIN") return { error: a.userAdmin.notAdmins };
   return { target };
 }

@@ -84,6 +84,9 @@ export async function notify(
   phone?: string,
 ) {
   try {
+    // Someone who deleted their account gets nothing new.
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { deletedAt: true } });
+    if (!user || user.deletedAt) return;
     const row = await prisma.notification.create({ data: { userId, type, params, link } });
     after(() => deliver(row.id, phone).catch((error) => console.error("Notification delivery failed", error)));
   } catch (error) {

@@ -32,7 +32,7 @@ export async function mobileUser(request: Request) {
   const now = Date.now();
   if (!session || session.expiresAt.getTime() <= now) return null;
   const { user } = session;
-  if (user.suspendedAt) return null;
+  if (user.suspendedAt || user.deletedAt) return null;
   const validAfter = Math.max(user.passwordChangedAt?.getTime() ?? 0, user.sessionsRevokedAt?.getTime() ?? 0);
   if (session.createdAt.getTime() < validAfter) return null;
   // Renew at most once a day, so most calls do not write.

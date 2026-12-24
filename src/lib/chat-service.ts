@@ -25,6 +25,9 @@ export async function sendMessageFor(
   if (!conversation || !context) return { error: t.chat.notAllowed };
   if (!context.open) return { error: context.kind === "REQUEST" ? t.chat.readOnly : t.chat.notAllowed };
 
+  const other = await prisma.user.findUnique({ where: { id: otherParty(context, user.id).id }, select: { deletedAt: true } });
+  if (other?.deletedAt) return { error: t.chat.deletedUser };
+
   if (!(await rateLimit(`chat:${user.id}`, MESSAGES_PER_MINUTE, 60))) return { error: t.chat.tooFast };
 
   const body = cleanBody(rawBody);

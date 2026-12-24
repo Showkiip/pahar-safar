@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Linking, Text, View } from "react-native";
 import { colors } from "@/components/theme";
 import { Badge, Button, Card, Muted, Notice, Screen } from "@/components/ui";
@@ -61,6 +62,7 @@ export default function Account() {
           if (await confirm("Sign out?", "You will need your password to sign in again.", "Sign out")) await signOut();
         }}
       />
+      <Button title="Delete account" variant="secondary" icon="trash-outline" onPress={() => router.push("/delete-account")} />
     </Screen>
   );
 }

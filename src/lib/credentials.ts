@@ -77,7 +77,8 @@ export async function checkCredentials(identifier: string, rawPassword: string, 
   if (!where || !password) return { ok: false, reason: "invalid" };
   const user = await prisma.user.findUnique({ where: "email" in where ? { email: where.email } : { phone: where.phone } });
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-  if (!user) return { ok: false, reason: "invalid" };
+  // A deleted account has no email or phone left, so this is only a safety net.
+  if (!user || user.deletedAt) return { ok: false, reason: "invalid" };
   if (await isLocked(user, ip)) return { ok: false, reason: "locked" };
   if (user.suspendedAt) return { ok: false, reason: ok ? "suspended" : "invalid" };
 
