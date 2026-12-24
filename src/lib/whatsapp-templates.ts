@@ -42,9 +42,8 @@ export const EMAIL_SUBJECTS: Record<NotificationType, (p: NotificationParams) =>
   approvalNeeded: (p) => `Listing waiting for approval: ${q(p.listing)}`,
   tripRequestNew: (p) => `New trip request: ${p.trip}`,
   offerReceived: (p) => `New offer of ${p.price} for your trip`,
-  offerUpdated: (p) => `Offer changed to ${p.price} for your trip`,
   offerAccepted: (p) => `Your offer was accepted: ${p.trip}`,
-  offerNotChosen: (p) => `Another offer was chosen: ${p.trip}`,
+  offerNotChosen: (p) => `Your offer was not chosen: ${p.trip}`,
   requestQuestion: (p) => `A vendor asked about your trip: ${p.trip}`,
   questionAnswered: (p) => `Your question was answered: ${p.trip}`,
   kycSubmitted: (p) => `Identity check to review: ${p.name}`,
@@ -88,13 +87,13 @@ export const WHATSAPP_TEMPLATES: Record<NotificationType, WhatsAppTemplate> = {
   },
   bookingDeclined: {
     vars: ["listing", "link"],
-    en: 'Your booking request for "{{1}}" was declined. You can find other options at {{2}} on Pahar Safar.',
-    ur: 'Aap ki "{{1}}" ki booking request decline ho gayi hai. Doosre options {{2}} par dekhein.',
+    en: 'Your booking request for "{{1}}" was declined. See the details at {{2}} on Pahar Safar.',
+    ur: 'Aap ki "{{1}}" ki booking request decline ho gayi hai. Tafseel {{2}} par dekhein.',
   },
   bookingCancelledByVendor: {
     vars: ["listing", "link"],
-    en: 'The vendor cancelled your booking for "{{1}}". See the details at {{2}} and choose another option.',
-    ur: 'Vendor ne aap ki "{{1}}" ki booking cancel kar di hai. Tafseel {{2}} par dekhein aur koi aur option chunein.',
+    en: 'The vendor cancelled your booking for "{{1}}". See the details at {{2}} on Pahar Safar.',
+    ur: 'Vendor ne aap ki "{{1}}" ki booking cancel kar di hai. Tafseel {{2}} par dekhein.',
   },
   bookingCancelledByTourist: {
     vars: ["name", "listing", "link"],
@@ -103,8 +102,8 @@ export const WHATSAPP_TEMPLATES: Record<NotificationType, WhatsAppTemplate> = {
   },
   bookingCompleted: {
     vars: ["listing", "link"],
-    en: 'Your trip with "{{1}}" is complete. Please leave a review at {{2}} to help other travellers.',
-    ur: 'Aap ka "{{1}}" ke saath safar mukammal ho gaya. Doosre musafiron ki madad ke liye {{2}} par review dein.',
+    en: 'Your trip with "{{1}}" is complete. You can leave a review at {{2}} on Pahar Safar.',
+    ur: 'Aap ka "{{1}}" ke saath safar mukammal ho gaya. Aap {{2}} par review de sakte hain.',
   },
   bookingDoneByVendor: {
     vars: ["listing", "link"],
@@ -119,22 +118,22 @@ export const WHATSAPP_TEMPLATES: Record<NotificationType, WhatsAppTemplate> = {
   reviewReceived: {
     vars: ["name", "rating", "listing", "link"],
     en: 'New review: {{1}} gave {{2}} stars to "{{3}}". Read it at {{4}} on Pahar Safar.',
-    ur: 'Naya review: {{1}} ne {{2}} star diye, listing "{{3}}". Parhne ke liye {{4}} kholein.',
+    ur: 'Naya review: {{1}} ne {{2}} star ke saath "{{3}}" par review diya hai. Parhne ke liye {{4}} kholein.',
   },
   listingApproved: {
     vars: ["listing", "link"],
-    en: 'Good news: your listing "{{1}}" is now live. See it at {{2}} and share it with travellers.',
-    ur: 'Khushkhabri: aap ki listing "{{1}}" ab live hai. Isay {{2}} par dekhein aur musafiron se share karein.',
+    en: 'Your listing "{{1}}" was approved and is now live. See it at {{2}} on Pahar Safar.',
+    ur: 'Aap ki listing "{{1}}" approve ho gayi hai aur ab live hai. Isay {{2}} par dekhein.',
   },
   listingRejected: {
     vars: ["listing", "reason", "link"],
     en: 'Your listing "{{1}}" needs changes before it can go live: {{2}}. Edit it at {{3}} and send it again.',
-    ur: 'Aap ki listing "{{1}}" live hone se pehle tabdeeli chahti hai: {{2}}. {{3}} par edit kar ke dobara bhejein.',
+    ur: 'Aap ki listing "{{1}}" live hone se pehle kuch tabdeeliyon ki zaroorat hai: {{2}}. {{3}} par edit kar ke dobara bhejein.',
   },
   vendorApproved: {
     vars: ["link"],
-    en: "Your vendor account on Pahar Safar has been verified. Open {{1}} to add your listings.",
-    ur: "Aap ka Pahar Safar vendor account verify ho gaya hai. Listings add karne ke liye {{1}} kholein.",
+    en: "Your vendor account on Pahar Safar has been verified. See your account at {{1}} on Pahar Safar.",
+    ur: "Aap ka Pahar Safar vendor account verify ho gaya hai. Apna account {{1}} par dekhein.",
   },
   vendorRejected: {
     vars: ["reason", "link"],
@@ -148,38 +147,33 @@ export const WHATSAPP_TEMPLATES: Record<NotificationType, WhatsAppTemplate> = {
   },
   tripRequestNew: {
     vars: ["trip", "link"],
-    en: "New trip request: {{1}}. Send your offer at {{2}} before it closes.",
-    ur: "Nayi trip request: {{1}}. Band hone se pehle {{2}} par apni offer bhejein.",
+    en: "A trip request that matches your listings was posted: {{1}}. See the details at {{2}} on Pahar Safar.",
+    ur: "Aap ki listings se milti hui ek trip request aayi hai: {{1}}. Tafseel {{2}} par dekhein.",
   },
   offerReceived: {
     vars: ["name", "price", "trip", "link"],
     en: "New offer: {{1}} offered {{2}} for your trip {{3}}. Compare the offers at {{4}} before you book.",
     ur: "Nayi offer: {{1}} ne {{2}} ki offer bheji hai, trip: {{3}}. Book karne se pehle {{4}} par offers compare karein.",
   },
-  offerUpdated: {
-    vars: ["name", "price", "trip", "link"],
-    en: "Offer changed: {{1}} changed their offer to {{2}} for your trip {{3}}. See it at {{4}} on Pahar Safar.",
-    ur: "Offer tabdeel: {{1}} ne apni offer {{2}} kar di hai, trip: {{3}}. {{4}} par dekhein.",
-  },
   offerAccepted: {
     vars: ["trip", "link"],
-    en: "Your offer for {{1}} was accepted and the booking is confirmed. See the booking at {{2}} to get ready.",
-    ur: "Aap ki offer {{1}} ke liye accept ho gayi aur booking confirm hai. Tayyari ke liye {{2}} par booking dekhein.",
+    en: "Your offer for {{1}} was accepted and the booking is confirmed. See the booking at {{2}} on Pahar Safar.",
+    ur: "Aap ki offer {{1}} ke liye accept ho gayi aur booking confirm hai. Booking {{2}} par dekhein.",
   },
   offerNotChosen: {
     vars: ["trip", "link"],
-    en: "The traveller chose another offer for {{1}}. Find new trip requests at {{2}} on Pahar Safar.",
-    ur: "Musafir ne {{1}} ke liye koi aur offer chun li. Nayi trip requests {{2}} par dekhein.",
+    en: "Your offer for {{1}} was not chosen and the trip request is now closed. See the details at {{2}} on Pahar Safar.",
+    ur: "Aap ki offer {{1}} ke liye nahin chuni gayi aur trip request ab band hai. Tafseel {{2}} par dekhein.",
   },
   requestQuestion: {
     vars: ["trip", "link"],
-    en: "A vendor asked a question about your trip {{1}}. Answer it at {{2}} so they can send a price.",
-    ur: "Ek vendor ne aap ki trip {{1}} ke baare mein sawal poocha hai. {{2}} par jawab dein taake woh qeemat bhej sakein.",
+    en: "A vendor asked a question about your trip {{1}}. Answer it at {{2}} on Pahar Safar.",
+    ur: "Ek vendor ne aap ki trip {{1}} ke baare mein sawal poocha hai. Jawab {{2}} par dein.",
   },
   questionAnswered: {
     vars: ["trip", "link"],
-    en: "The traveller answered your question about {{1}}. Read the answer at {{2}} and send your offer.",
-    ur: "Musafir ne {{1}} ke baare mein aap ke sawal ka jawab de diya. {{2}} par jawab parhein aur offer bhejein.",
+    en: "The traveller answered your question about {{1}}. Read the answer at {{2}} on Pahar Safar.",
+    ur: "Musafir ne {{1}} ke baare mein aap ke sawal ka jawab de diya. Jawab {{2}} par parhein.",
   },
   kycSubmitted: {
     vars: ["name", "link"],
@@ -273,8 +267,8 @@ export const WHATSAPP_TEMPLATES: Record<NotificationType, WhatsAppTemplate> = {
   },
   tripRequestClosedByAdmin: {
     vars: ["trip", "reason", "link"],
-    en: "Pahar Safar closed your trip request ({{1}}): {{2}}. You can post a new one at {{3}} on Pahar Safar.",
-    ur: "Pahar Safar ne aap ki trip request ({{1}}) band kar di hai: {{2}}. Nayi request {{3}} par post kar sakte hain.",
+    en: "Pahar Safar closed your trip request ({{1}}): {{2}}. See the details at {{3}} on Pahar Safar.",
+    ur: "Pahar Safar ne aap ki trip request ({{1}}) band kar di hai: {{2}}. Tafseel {{3}} par dekhein.",
   },
   accountSuspended: {
     vars: ["reason", "link"],
@@ -284,7 +278,7 @@ export const WHATSAPP_TEMPLATES: Record<NotificationType, WhatsAppTemplate> = {
   cancelWarning: {
     vars: ["link"],
     en: "Warning: you cancelled a confirmed booking. Cancellations lower your place in search and can limit your account. Please only accept trips you can run. Details: {{1}} on Pahar Safar.",
-    ur: "Khabardar: aap ne ek confirm booking cancel ki hai. Cancellation se search mein aap ki jagah neeche jati hai aur account mehdood ho sakta hai. Sirf woh trips accept karein jo aap chala sakein. Tafseel {{1}} par.",
+    ur: "Tanbeeh: aap ne ek confirm booking cancel ki hai. Cancellation se search mein aap ki jagah neeche jati hai aur account mehdood ho sakta hai. Sirf woh trips accept karein jo aap chala sakein. Tafseel {{1}} par.",
   },
   cancelFinalWarning: {
     vars: ["count", "link"],
@@ -328,18 +322,31 @@ export const SAMPLE_VALUES: Record<TemplateVar, string> = {
 // WhatsApp refuses a variable with a new line, a tab or more than four spaces in a row,
 // and an empty one. Long values are cut so the whole message stays well inside the limit.
 export const PARAM_MAX = 120;
+export const REASON_MAX = 300;
+export const LINK_MAX = 200;
+
+export function paramMax(key: TemplateVar) {
+  return key === "reason" ? REASON_MAX : key === "link" ? LINK_MAX : PARAM_MAX;
+}
 export const EMPTY_PARAM = "-";
 
-export function cleanParam(value: string | undefined) {
+export function cleanParam(value: string | undefined, max = PARAM_MAX) {
   const flat = (value ?? "").replace(/\s+/g, " ").trim();
   if (!flat) return EMPTY_PARAM;
   const chars = Array.from(flat);
-  return chars.length > PARAM_MAX ? `${chars.slice(0, PARAM_MAX - 1).join("").trimEnd()}…` : flat;
+  return chars.length > max ? `${chars.slice(0, max - 1).join("").trimEnd()}…` : flat;
+}
+
+// A reason is a sentence the template follows with its own full stop, so its last one goes.
+export function cleanReason(value: string | undefined) {
+  return cleanParam(value?.trim().replace(/[.。]+$/, ""), paramMax("reason"));
 }
 
 // The values for {{1}}, {{2}}… of the event's template, in order.
 export function templateParams(type: NotificationType, params: NotificationParams, link: string) {
-  return WHATSAPP_TEMPLATES[type].vars.map((key) => cleanParam(key === "link" ? link : params[key]));
+  return WHATSAPP_TEMPLATES[type].vars.map((key) =>
+    key === "link" ? cleanParam(link, paramMax(key)) : key === "reason" ? cleanReason(params.reason) : cleanParam(params[key]),
+  );
 }
 
 export function fillTemplate(body: string, values: string[]) {
@@ -375,12 +382,14 @@ export function templatesDoc() {
     "1. Open WhatsApp Manager (business.facebook.com → WhatsApp accounts → Manage templates) and click **Create template**.",
     "2. Category: **Utility**. Type: **Default**.",
     "3. Name: copy the name below exactly (small letters and underscores).",
-    "4. Languages: add **English** and **Urdu**. Paste the English body under English and the Roman Urdu body under Urdu.",
+    "4. Languages: add **English** (plain English, code `en`, not English (US) or English (UK)) and **Urdu** (code `ur`). Paste the English body under English and the Roman Urdu body under Urdu.",
     "5. Leave the header, footer and buttons empty.",
     "6. Under each body, Meta asks for a sample of every variable. Use the samples listed below.",
     "7. Submit. Approval usually takes from a few minutes to a day.",
     "",
-    "Then choose which language is sent with `WHATSAPP_LANGUAGE` in hPanel: `en` (the default) or `ur`.",
+    "Then choose which language is sent with `WHATSAPP_LANGUAGE` in hPanel: `en` (the default) or `ur`. With `ur`, an event whose Urdu version is not approved yet is sent in English instead.",
+    "",
+    "Keep the category Utility. If Meta moves a template to Marketing, send it back as Utility after removing any wording that invites the person to do something new; each body only says what happened and links to the page.",
     "",
     "Meta can reject Roman Urdu (Urdu written in English letters) under the Urdu language. If it does, keep the English version, leave `WHATSAPP_LANGUAGE` unset, and resubmit the Urdu version later if you want it.",
     "",

@@ -632,11 +632,13 @@ Each event is also sent outside the site, by **both** WhatsApp and email:
   template, for example `pahar_booking_accepted`. Every template must be approved by Meta
   first: the texts to submit, in English and Roman Urdu, are in
   [whatsapp-templates.md](whatsapp-templates.md). `WHATSAPP_LANGUAGE` chooses which version is
-  sent: `en` (default) or `ur`.
+  sent: `en` (default) or `ur`. With `ur`, an event whose Urdu version Meta has not
+  approved yet goes out in English.
 - Nothing is sent outside the site when the person turned off "Send me updates by
   WhatsApp and email" in their account settings.
 - One channel failing does not stop the other. The result is stored on the notification:
-  `deliveryStatus` is `SENT`, `PARTIAL` (one of the two failed), `FAILED` or `SKIPPED`,
+  `deliveryStatus` starts as `NONE`, then becomes `SENT`, `PARTIAL` (one of the two
+  failed), `FAILED` or `SKIPPED` (nothing to send, or updates turned off),
   `deliveryChannel` lists what was tried (`WHATSAPP,EMAIL`) and `deliveryError` says why a
   send failed. Failed sends are not retried.
 

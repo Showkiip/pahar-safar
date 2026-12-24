@@ -2,19 +2,21 @@
 
 <!-- Made from src/lib/whatsapp-templates.ts by `npm run templates:doc`. Do not edit by hand: a test fails if this file and the code differ. -->
 
-Pahar Safar sends one WhatsApp template per event, 47 in all. Each one must be approved by Meta before it can be sent. Until a template is approved, sends of that event fail and are recorded as failed on the notification; the email and the bell in the app still work.
+Pahar Safar sends one WhatsApp template per event, 46 in all. Each one must be approved by Meta before it can be sent. Until a template is approved, sends of that event fail and are recorded as failed on the notification; the email and the bell in the app still work.
 
 ## How to submit one
 
 1. Open WhatsApp Manager (business.facebook.com → WhatsApp accounts → Manage templates) and click **Create template**.
 2. Category: **Utility**. Type: **Default**.
 3. Name: copy the name below exactly (small letters and underscores).
-4. Languages: add **English** and **Urdu**. Paste the English body under English and the Roman Urdu body under Urdu.
+4. Languages: add **English** (plain English, code `en`, not English (US) or English (UK)) and **Urdu** (code `ur`). Paste the English body under English and the Roman Urdu body under Urdu.
 5. Leave the header, footer and buttons empty.
 6. Under each body, Meta asks for a sample of every variable. Use the samples listed below.
 7. Submit. Approval usually takes from a few minutes to a day.
 
-Then choose which language is sent with `WHATSAPP_LANGUAGE` in hPanel: `en` (the default) or `ur`.
+Then choose which language is sent with `WHATSAPP_LANGUAGE` in hPanel: `en` (the default) or `ur`. With `ur`, an event whose Urdu version is not approved yet is sent in English instead.
+
+Keep the category Utility. If Meta moves a template to Marketing, send it back as Utility after removing any wording that invites the person to do something new; each body only says what happened and links to the page.
 
 Meta can reject Roman Urdu (Urdu written in English letters) under the Urdu language. If it does, keep the English version, leave `WHATSAPP_LANGUAGE` unset, and resubmit the Urdu version later if you want it.
 
@@ -72,13 +74,13 @@ Category: Utility
 **English**
 
 ```text
-Your booking request for "{{1}}" was declined. You can find other options at {{2}} on Pahar Safar.
+Your booking request for "{{1}}" was declined. See the details at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Aap ki "{{1}}" ki booking request decline ho gayi hai. Doosre options {{2}} par dekhein.
+Aap ki "{{1}}" ki booking request decline ho gayi hai. Tafseel {{2}} par dekhein.
 ```
 
 Samples:
@@ -93,13 +95,13 @@ Category: Utility
 **English**
 
 ```text
-The vendor cancelled your booking for "{{1}}". See the details at {{2}} and choose another option.
+The vendor cancelled your booking for "{{1}}". See the details at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Vendor ne aap ki "{{1}}" ki booking cancel kar di hai. Tafseel {{2}} par dekhein aur koi aur option chunein.
+Vendor ne aap ki "{{1}}" ki booking cancel kar di hai. Tafseel {{2}} par dekhein.
 ```
 
 Samples:
@@ -136,13 +138,13 @@ Category: Utility
 **English**
 
 ```text
-Your trip with "{{1}}" is complete. Please leave a review at {{2}} to help other travellers.
+Your trip with "{{1}}" is complete. You can leave a review at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Aap ka "{{1}}" ke saath safar mukammal ho gaya. Doosre musafiron ki madad ke liye {{2}} par review dein.
+Aap ka "{{1}}" ke saath safar mukammal ho gaya. Aap {{2}} par review de sakte hain.
 ```
 
 Samples:
@@ -206,7 +208,7 @@ New review: {{1}} gave {{2}} stars to "{{3}}". Read it at {{4}} on Pahar Safar.
 **Urdu (Roman Urdu)**
 
 ```text
-Naya review: {{1}} ne {{2}} star diye, listing "{{3}}". Parhne ke liye {{4}} kholein.
+Naya review: {{1}} ne {{2}} star ke saath "{{3}}" par review diya hai. Parhne ke liye {{4}} kholein.
 ```
 
 Samples:
@@ -223,13 +225,13 @@ Category: Utility
 **English**
 
 ```text
-Good news: your listing "{{1}}" is now live. See it at {{2}} and share it with travellers.
+Your listing "{{1}}" was approved and is now live. See it at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Khushkhabri: aap ki listing "{{1}}" ab live hai. Isay {{2}} par dekhein aur musafiron se share karein.
+Aap ki listing "{{1}}" approve ho gayi hai aur ab live hai. Isay {{2}} par dekhein.
 ```
 
 Samples:
@@ -250,7 +252,7 @@ Your listing "{{1}}" needs changes before it can go live: {{2}}. Edit it at {{3}
 **Urdu (Roman Urdu)**
 
 ```text
-Aap ki listing "{{1}}" live hone se pehle tabdeeli chahti hai: {{2}}. {{3}} par edit kar ke dobara bhejein.
+Aap ki listing "{{1}}" live hone se pehle kuch tabdeeliyon ki zaroorat hai: {{2}}. {{3}} par edit kar ke dobara bhejein.
 ```
 
 Samples:
@@ -266,13 +268,13 @@ Category: Utility
 **English**
 
 ```text
-Your vendor account on Pahar Safar has been verified. Open {{1}} to add your listings.
+Your vendor account on Pahar Safar has been verified. See your account at {{1}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Aap ka Pahar Safar vendor account verify ho gaya hai. Listings add karne ke liye {{1}} kholein.
+Aap ka Pahar Safar vendor account verify ho gaya hai. Apna account {{1}} par dekhein.
 ```
 
 Samples:
@@ -328,13 +330,13 @@ Category: Utility
 **English**
 
 ```text
-New trip request: {{1}}. Send your offer at {{2}} before it closes.
+A trip request that matches your listings was posted: {{1}}. See the details at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Nayi trip request: {{1}}. Band hone se pehle {{2}} par apni offer bhejein.
+Aap ki listings se milti hui ek trip request aayi hai: {{1}}. Tafseel {{2}} par dekhein.
 ```
 
 Samples:
@@ -365,29 +367,6 @@ Samples:
 - {{3}}: Hunza, 12 to 15 March, 2 people
 - {{4}}: https://paharsafar.com/bookings
 
-### pahar_offer_updated
-
-Category: Utility
-
-**English**
-
-```text
-Offer changed: {{1}} changed their offer to {{2}} for your trip {{3}}. See it at {{4}} on Pahar Safar.
-```
-
-**Urdu (Roman Urdu)**
-
-```text
-Offer tabdeel: {{1}} ne apni offer {{2}} kar di hai, trip: {{3}}. {{4}} par dekhein.
-```
-
-Samples:
-
-- {{1}}: Ayesha Khan
-- {{2}}: Rs 45,000
-- {{3}}: Hunza, 12 to 15 March, 2 people
-- {{4}}: https://paharsafar.com/bookings
-
 ### pahar_offer_accepted
 
 Category: Utility
@@ -395,13 +374,13 @@ Category: Utility
 **English**
 
 ```text
-Your offer for {{1}} was accepted and the booking is confirmed. See the booking at {{2}} to get ready.
+Your offer for {{1}} was accepted and the booking is confirmed. See the booking at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Aap ki offer {{1}} ke liye accept ho gayi aur booking confirm hai. Tayyari ke liye {{2}} par booking dekhein.
+Aap ki offer {{1}} ke liye accept ho gayi aur booking confirm hai. Booking {{2}} par dekhein.
 ```
 
 Samples:
@@ -416,13 +395,13 @@ Category: Utility
 **English**
 
 ```text
-The traveller chose another offer for {{1}}. Find new trip requests at {{2}} on Pahar Safar.
+Your offer for {{1}} was not chosen and the trip request is now closed. See the details at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Musafir ne {{1}} ke liye koi aur offer chun li. Nayi trip requests {{2}} par dekhein.
+Aap ki offer {{1}} ke liye nahin chuni gayi aur trip request ab band hai. Tafseel {{2}} par dekhein.
 ```
 
 Samples:
@@ -437,13 +416,13 @@ Category: Utility
 **English**
 
 ```text
-A vendor asked a question about your trip {{1}}. Answer it at {{2}} so they can send a price.
+A vendor asked a question about your trip {{1}}. Answer it at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Ek vendor ne aap ki trip {{1}} ke baare mein sawal poocha hai. {{2}} par jawab dein taake woh qeemat bhej sakein.
+Ek vendor ne aap ki trip {{1}} ke baare mein sawal poocha hai. Jawab {{2}} par dein.
 ```
 
 Samples:
@@ -458,13 +437,13 @@ Category: Utility
 **English**
 
 ```text
-The traveller answered your question about {{1}}. Read the answer at {{2}} and send your offer.
+The traveller answered your question about {{1}}. Read the answer at {{2}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Musafir ne {{1}} ke baare mein aap ke sawal ka jawab de diya. {{2}} par jawab parhein aur offer bhejein.
+Musafir ne {{1}} ke baare mein aap ke sawal ka jawab de diya. Jawab {{2}} par parhein.
 ```
 
 Samples:
@@ -861,13 +840,13 @@ Category: Utility
 **English**
 
 ```text
-Pahar Safar closed your trip request ({{1}}): {{2}}. You can post a new one at {{3}} on Pahar Safar.
+Pahar Safar closed your trip request ({{1}}): {{2}}. See the details at {{3}} on Pahar Safar.
 ```
 
 **Urdu (Roman Urdu)**
 
 ```text
-Pahar Safar ne aap ki trip request ({{1}}) band kar di hai: {{2}}. Nayi request {{3}} par post kar sakte hain.
+Pahar Safar ne aap ki trip request ({{1}}) band kar di hai: {{2}}. Tafseel {{3}} par dekhein.
 ```
 
 Samples:
@@ -910,7 +889,7 @@ Warning: you cancelled a confirmed booking. Cancellations lower your place in se
 **Urdu (Roman Urdu)**
 
 ```text
-Khabardar: aap ne ek confirm booking cancel ki hai. Cancellation se search mein aap ki jagah neeche jati hai aur account mehdood ho sakta hai. Sirf woh trips accept karein jo aap chala sakein. Tafseel {{1}} par.
+Tanbeeh: aap ne ek confirm booking cancel ki hai. Cancellation se search mein aap ki jagah neeche jati hai aur account mehdood ho sakta hai. Sirf woh trips accept karein jo aap chala sakein. Tafseel {{1}} par.
 ```
 
 Samples:

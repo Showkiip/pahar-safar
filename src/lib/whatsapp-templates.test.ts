@@ -10,6 +10,8 @@ import {
   SAMPLE_VALUES,
   WHATSAPP_TEMPLATES,
   cleanParam,
+  cleanReason,
+  paramMax,
   emailSubject,
   fillTemplate,
   templateName,
@@ -51,7 +53,7 @@ for (const type of types) {
       const words = body.replace(/\{\{\d+\}\}/g, " ").split(/\s+/).filter((w) => /\p{L}/u.test(w));
       assert.ok(words.length >= 2 * template.vars.length + 1, `too few words: ${body}`);
       // Full sample message under the 1024 limit, with every value at its longest.
-      const longest = fillTemplate(body, template.vars.map(() => "x".repeat(PARAM_MAX)));
+      const longest = fillTemplate(body, template.vars.map((key) => "x".repeat(paramMax(key))));
       assert.ok(longest.length <= 1024, `${type} can run past 1024 characters`);
     }
   });
@@ -84,6 +86,31 @@ test("values are cleaned for WhatsApp", () => {
   // Never cuts an emoji in half.
   const emoji = cleanParam("🏔".repeat(300));
   assert.ok(Array.from(emoji).every((c) => c === "🏔" || c === "…"));
+});
+
+test("a reason loses its last full stop and may be longer", () => {
+  assert.equal(cleanReason("The photos do not match the rooms."), "The photos do not match the rooms");
+  assert.equal(cleanReason("Spam..."), "Spam");
+  assert.equal(cleanReason(""), EMPTY_PARAM);
+  assert.equal(Array.from(cleanReason("a".repeat(500))).length, paramMax("reason"));
+  assert.deepEqual(templateParams("listingRejected", { listing: "Hut", reason: "Blurry photos." }, "https://x.test"), [
+    "Hut",
+    "Blurry photos",
+    "https://x.test",
+  ]);
+});
+
+test("no message invites the person to do something new (keeps Meta's Utility category)", () => {
+  for (const type of types) {
+    const { en } = WHATSAPP_TEMPLATES[type];
+    assert.doesNotMatch(en, /\b(share it|find (other|new)|post a new|send your offer|before it closes|good news|to help other)\b/i, en);
+  }
+});
+
+test("offerNotChosen does not claim another offer was chosen", () => {
+  // Also sent when the traveller or staff close the request without choosing.
+  assert.doesNotMatch(WHATSAPP_TEMPLATES.offerNotChosen.en, /another offer/i);
+  assert.doesNotMatch(emailSubject("offerNotChosen", SAMPLE_VALUES), /another offer/i);
 });
 
 test("values follow the template's order", () => {

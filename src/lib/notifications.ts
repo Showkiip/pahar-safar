@@ -18,9 +18,20 @@ export function notificationText(type: string, params: unknown) {
 
 const API_URL = process.env.WHATSAPP_API_URL ?? "https://graph.facebook.com/v21.0";
 
-// Business-started WhatsApp messages must use a template approved by Meta: each event
-// has its own, listed in docs/whatsapp-templates.md.
-async function sendWhatsApp(phone: string, type: NotificationType, values: string[]) {
+// Meta's error when the template is not approved in the language asked for.
+const TEMPLATE_NOT_IN_LANGUAGE = 132001;
+
+class WhatsAppError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: number,
+    detail?: string,
+  ) {
+    super(`WhatsApp returned ${status}${code ? ` (${code}${detail ? `: ${detail}` : ""})` : ""}`);
+  }
+}
+
+async function postTemplate(phone: string, type: NotificationType, values: string[], language: string) {
   const response = await fetch(`${API_URL}/${process.env.WHATSAPP_PHONE_ID}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
@@ -30,13 +41,30 @@ async function sendWhatsApp(phone: string, type: NotificationType, values: strin
       type: "template",
       template: {
         name: templateName(type),
-        language: { code: whatsappLanguage() },
+        language: { code: language },
         components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text })) }],
       },
     }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error(`WhatsApp returned ${response.status}`);
+  if (response.ok) return;
+  // Meta's error code and message say why (template not approved, wrong number, expired
+  // token) and hold no personal details.
+  const body = (await response.json().catch(() => null)) as { error?: { code?: number; message?: string } } | null;
+  throw new WhatsAppError(response.status, body?.error?.code, body?.error?.message?.slice(0, 120));
+}
+
+// Business-started WhatsApp messages must use a template approved by Meta: each event
+// has its own, listed in docs/whatsapp-templates.md. When the Urdu version of one is not
+// approved yet, the English one is sent instead.
+async function sendWhatsApp(phone: string, type: NotificationType, values: string[]) {
+  const language = whatsappLanguage();
+  try {
+    await postTemplate(phone, type, values, language);
+  } catch (error) {
+    if (language === "en" || !(error instanceof WhatsAppError) || error.code !== TEMPLATE_NOT_IN_LANGUAGE) throw error;
+    await postTemplate(phone, type, values, "en");
+  }
 }
 
 function emailText(type: NotificationType, params: NotificationParams, link: string) {
@@ -54,7 +82,7 @@ async function attempt(channel: Attempt["channel"], send: () => Promise<unknown>
 
 // Sends the notification by WhatsApp and by email, each when it is set up and the
 // person has a phone number or an email address. One failing does not stop the other.
-// Exported so a script can check a real send; everything else goes through notify().
+// Exported for checking a real send by hand; the site goes through notify().
 export async function deliver(id: string, phoneOverride?: string) {
   const row = await prisma.notification.findUnique({
     where: { id },
@@ -62,6 +90,7 @@ export async function deliver(id: string, phoneOverride?: string) {
   });
   if (!row) return;
   const type = row.type as NotificationType;
+  // An old row whose event no longer exists is left as NONE.
   if (!WHATSAPP_TEMPLATES[type]) return;
 
   const finish = (data: ReturnType<typeof deliveryResult>) => prisma.notification.update({ where: { id }, data });

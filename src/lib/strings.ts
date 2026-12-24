@@ -1751,7 +1751,6 @@ const en = {
       approvalNeeded: (p: NotificationParams) => `"${p.listing}" is waiting for approval.`,
       tripRequestNew: (p: NotificationParams) => `New trip request: ${p.trip}. Send your offer before it closes.`,
       offerReceived: (p: NotificationParams) => `${p.name} sent an offer of ${p.price} for your trip: ${p.trip}.`,
-      offerUpdated: (p: NotificationParams) => `${p.name} changed their offer to ${p.price} for your trip: ${p.trip}.`,
       offerAccepted: (p: NotificationParams) => `Your offer for ${p.trip} was accepted. The booking is confirmed.`,
       offerNotChosen: (p: NotificationParams) => `The tourist did not choose your offer for ${p.trip}.`,
       requestQuestion: (p: NotificationParams) => `A vendor asked a question about your trip: ${p.trip}.`,
