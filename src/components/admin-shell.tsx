@@ -15,6 +15,7 @@ export const ADMIN_SECTIONS: { key: AdminSection; href: string; needs: Permissio
   { key: "kyc", href: "/admin/kyc", needs: "kyc.review", group: "review" },
   { key: "listings", href: "/admin/listings", needs: "listings.review", group: "review" },
   { key: "disputes", href: "/admin/disputes", needs: "disputes.manage", group: "review" },
+  { key: "reports", href: "/admin/reports", needs: "reports.manage", group: "review" },
   { key: "reviews", href: "/admin/reviews", needs: "reviews.moderate", group: "review" },
   { key: "vendors", href: "/admin/vendors", needs: "vendors.manage", group: "marketplace" },
   { key: "bookings", href: "/admin/bookings", needs: "bookings.view", group: "marketplace" },

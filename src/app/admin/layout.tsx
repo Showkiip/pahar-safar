@@ -19,13 +19,14 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   if (!user || !isStaff(user.role)) return children;
 
   const a = t.admin;
-  const [pendingKyc, pendingListings, openDisputes, unread] = await Promise.all([
+  const [pendingKyc, pendingListings, openDisputes, openReports, unread] = await Promise.all([
     can(user.role, "kyc.review") ? prisma.kyc.count({ where: { status: "PENDING" } }) : 0,
     can(user.role, "listings.review") ? prisma.listing.count({ where: { status: "PENDING" } }) : 0,
     can(user.role, "disputes.manage") ? prisma.dispute.count({ where: { outcome: null } }) : 0,
+    can(user.role, "reports.manage") ? prisma.report.count({ where: { resolvedAt: null } }) : 0,
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
   ]);
-  const badges: Partial<Record<string, number>> = { kyc: pendingKyc, listings: pendingListings, disputes: openDisputes };
+  const badges: Partial<Record<string, number>> = { kyc: pendingKyc, listings: pendingListings, disputes: openDisputes, reports: openReports };
 
   const items: AdminNavItem[] = ADMIN_SECTIONS.filter((section) => can(user.role, section.needs)).map((section) => ({
     key: section.key,

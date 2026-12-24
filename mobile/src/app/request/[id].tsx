@@ -244,6 +244,13 @@ function OfferCard({
       {offer.canAccept && (
         <Button title="Book this offer" icon="checkmark-circle" onPress={onAccept} loading={busy} style={{ marginTop: 8 }} />
       )}
+      <Text
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: "/report/[id]", params: { id: offer.vendorId, name: offer.vendorName } })}
+        style={{ fontSize: 13, color: colors.muted, textDecorationLine: "underline", marginTop: 12, alignSelf: "flex-start" }}
+      >
+        Report this vendor
+      </Text>
     </Card>
   );
 }
