@@ -54,6 +54,7 @@ export function digitsView(text: string) {
   let s = text
     .normalize("NFKC")
     .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "")
+    .replace(/\s+/g, " ")
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
   s = s.replace(WORD_RE, (w) => DIGIT_WORDS[w.toLowerCase()]);
@@ -77,7 +78,13 @@ function phoneIn(run: string): boolean {
   if (digits.startsWith("0") && digits.length >= 10) return true;
   // Digits written one at a time: "0 3 0 0 1 2 3 4 5 6 7", or spelled out. Lists of
   // times or dates ("10.30 11.30 12.30") have no single digits, so they pass.
-  if (digits.length >= 9 && groups.every((g) => g.length <= 2) && groups.filter((g) => g.length === 1).length >= 5) return true;
+  // Counting ("Day 1 2 3 … 10") and repeats ("do do do …") are not numbers.
+  if (digits.length >= 9 && groups.every((g) => g.length <= 2) && groups.filter((g) => g.length === 1).length >= 5) {
+    const n = groups.map(Number);
+    const counting = n.every((x, i) => i === 0 || x === n[i - 1] + 1);
+    const repeating = n.every((x) => x === n[0]);
+    return !counting && !repeating;
+  }
   return false;
 }
 
@@ -107,7 +114,12 @@ const LINK_RES = [
 
 // Our own website, from NEXT_PUBLIC_SITE_URL, without "www.". Links to it are allowed:
 // they keep people on Pahar Safar.
-export const OWN_HOSTS = [new URL(SITE_URL).host.replace(/^www\./i, "")];
+// A bad setting must not take the site down, so then no link is allowed.
+export const OWN_HOSTS = URL.canParse(SITE_URL) ? [new URL(SITE_URL).host.replace(/^www\./i, "")] : [];
+
+// Only this much of a text is read. Every form limits its fields to less; this keeps a
+// huge text sent by hand from tying up the server.
+export const SCAN_MAX = 5000;
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -127,6 +139,7 @@ function withoutOwnLinks(text: string, hosts: string[]) {
 // default) are allowed; emails and phone numbers never are, even inside such a link.
 export function findContact(text: string, ownHosts: string[] = OWN_HOSTS): ContactFound | null {
   if (!text) return null;
+  text = text.slice(0, SCAN_MAX);
   const plain = text.normalize("NFKC").replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "");
   for (const re of EMAIL_RES) {
     const m = plain.match(re);
@@ -156,5 +169,7 @@ export function contactExcerpt(text: string, found: string, max = 500) {
   const room = max - 2;
   const at = Math.max(0, clean.indexOf(found));
   const start = Math.max(0, Math.min(at - 200, clean.length - room));
-  return `${start > 0 ? "…" : ""}${clean.slice(start, start + room)}${start + room < clean.length ? "…" : ""}`;
+  // Never cut an emoji in half: MySQL refuses a lone half.
+  const part = clean.slice(start, start + room).replace(/^[\uDC00-\uDFFF]/, "").replace(/[\uD800-\uDBFF]$/, "");
+  return `${start > 0 ? "…" : ""}${part}${start + room < clean.length ? "…" : ""}`;
 }

@@ -29,6 +29,8 @@ test("attachment names are safe and keep the right extension", () => {
   assert.equal(attachmentName("Hunza plan.PDF", "application/pdf"), "Hunza plan.pdf");
   assert.equal(attachmentName("<script>.png", "image/jpeg"), "script.jpg");
   assert.equal(attachmentName("", "image/webp"), "file.webp");
+  assert.equal(attachmentName("call 0300 1234567.pdf", "application/pdf"), "file.pdf");
+  assert.equal(attachmentName("ali at gmail dot com.png", "image/png"), "file.png");
 });
 
 test("a vendor without an offer waits for the traveller after a few messages", () => {

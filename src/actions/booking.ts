@@ -62,6 +62,7 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
   else if (people > maxPeople) fieldErrors.people = e.peopleMax(maxPeople);
 
   const answers: BookingAnswer[] = [];
+  const typed: Record<string, string> = {};
   asRequirements(listing.requirements).forEach((question, i) => {
     const answer = String(fd.get(`answer.${i}`) ?? "").trim().slice(0, 500);
     if (!answer) {
@@ -72,6 +73,8 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
       fieldErrors[`answer.${i}`] = e.answerOption;
       return;
     }
+    // Choices are the vendor's own words, so only typed answers are checked.
+    if (question.type !== "CHOICE") typed[`answer.${i}`] = answer;
     answers.push({ question: question.text, answer });
   });
 
@@ -83,7 +86,7 @@ export async function createBooking(listingId: string, _: FormState, fd: FormDat
   await blockContacts(
     user.id,
     "BOOKING",
-    { message, ...Object.fromEntries(asRequirements(listing.requirements).map((_, i) => [`answer.${i}`, String(fd.get(`answer.${i}`) ?? "")])) },
+    { message, ...typed },
     fieldErrors,
   );
 

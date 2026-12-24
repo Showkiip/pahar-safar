@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OWN_HOSTS, contactExcerpt, digitsView, findContact, hasContactDetails } from "./contact-detection";
+import { OWN_HOSTS, SCAN_MAX, contactExcerpt, digitsView, findContact, hasContactDetails } from "./contact-detection";
 
 const kindOf = (text: string) => findContact(text)?.kind ?? null;
 
@@ -155,4 +155,32 @@ test("keeps a short excerpt around what was found", () => {
   assert.ok(cut.includes("ali@example.com"));
   assert.ok(cut.startsWith("…") && cut.endsWith("…"));
   assert.ok(contactExcerpt("x".repeat(800), "03001234567").startsWith("xxx"));
+});
+
+test("counting lists pass, gaps and long texts are handled", () => {
+  for (const text of [
+    "Day 1 2 3 4 5 6 7 8 9 10",
+    "Days 1-2-3-4-5-6-7-8-9-10",
+    "1 2 3 4 5 6 7 8 9 10 nights",
+    "one two three four five six seven eight nine ten people",
+    "do do do do do do do do do",
+  ]) {
+    assert.equal(kindOf(text), null, text);
+  }
+  assert.equal(kindOf("0300    1234567"), "PHONE");
+  assert.equal(kindOf("call\n\n0300\t\t 1234567"), "PHONE");
+  // A huge text is cut before reading, so it cannot tie up the server.
+  const huge = "a.".repeat(500_000);
+  const started = Date.now();
+  findContact(huge);
+  assert.ok(Date.now() - started < 1500, "took too long");
+  assert.equal(kindOf("x".repeat(SCAN_MAX) + " 03001234567"), null);
+});
+
+test("an excerpt never cuts an emoji in half", () => {
+  const text = "🏔".repeat(600) + " ali@gmail.com";
+  for (const max of [499, 500, 501]) {
+    const ex = contactExcerpt(text, "ali@gmail.com", max);
+    assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(ex), `max ${max}`);
+  }
 });

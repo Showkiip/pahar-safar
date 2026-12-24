@@ -33,7 +33,8 @@ export function cleanBody(raw: string) {
 export function attachmentName(raw: string, type: string) {
   const ext = type === "application/pdf" ? "pdf" : type.split("/")[1] === "jpeg" ? "jpg" : type.split("/")[1] ?? "file";
   const base = raw.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[^\p{L}\p{N} ._()-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
-  return `${base || "file"}.${ext}`;
+  // A file name is shown to the other side, so it must not carry contact details either.
+  return `${base && !hasContactDetails(base) ? base : "file"}.${ext}`;
 }
 
 // Returns why a vendor must wait for the traveller, or null when they may write.

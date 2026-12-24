@@ -238,7 +238,9 @@ are shared after booking. Remove the phone number, email or link."* Nothing is s
   `ali at gmail dot com` or `ali (at) gmail (dot) com`; links (`https://`, `www.`, `name.com`,
   `name dot pk`, wa.me, t.me, bit.ly) and `insta @name`.
 - **What it lets through:** prices (`Rs 25,000 30,000`, `25000 30000`), dates, times,
-  counts, years, heights and ordinary words. It cannot read text inside photos or PDFs.
+  counts and counting lists (`Day 1 2 3 … 10`), years, heights and ordinary words. It
+  cannot read text inside photos or PDFs. File names in chat and offer PDFs are checked;
+  a name with contact details is saved as `file.pdf` / `file.jpg`.
 - **Links to our own site are allowed** (`https://paharsafar.com/trips/…`, `www.` or not).
   "Our site" is the host in `NEXT_PUBLIC_SITE_URL`, so set it to the real domain in
   production. Look-alikes (`paharsafar.com.evil.io`, `evil-paharsafar.com`) are still
