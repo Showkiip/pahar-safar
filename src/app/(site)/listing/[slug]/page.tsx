@@ -9,6 +9,7 @@ import { JsonLd } from "@/components/json-ld";
 import { KycNotice } from "@/components/kyc-notice";
 import { LevelBadge, Rating } from "@/components/listing-card";
 import { ListingGallery } from "@/components/listing-gallery";
+import { ReportButtons } from "@/components/report-buttons";
 import { RichText, plainText } from "@/components/rich-text";
 import { pageClass } from "@/components/ui";
 import { providerLabel } from "@/lib/accounts";
@@ -277,6 +278,7 @@ export default async function ListingPage({ params }: Props) {
                 ? t.standing.publicSome(listing.vendor.recentCancellations)
                 : t.standing.publicNone}
             </p>
+            <ReportButtons listingId={listing.id} vendorId={listing.vendorId} signedIn={!!user} hidden={isOwner || staff} returnTo={url} />
           </section>
 
           {faqs.length > 0 && (
