@@ -661,7 +661,9 @@ Staff work at `/admin`, in a sidebar layout:
 
 **Reports about listings and vendors**
 
-- **Who:** anyone signed in, except the vendor themselves. On every listing page, under
+- **Who:** anyone signed in, except the vendor themselves and anyone on the vendor's team
+  (a company and its active members, either way round; they see no buttons, and the server
+  refuses them too). On every listing page, under
   "About the vendor", there are two buttons: **Report this listing** and **Report this
   vendor** (the vendor's profile is that card). Signed-out visitors see "Sign in to report".
   In the app, each offer has **Report this vendor**.

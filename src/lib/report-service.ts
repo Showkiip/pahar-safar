@@ -38,6 +38,24 @@ async function findTarget(target: ReportTarget, id: string) {
   return vendor && { listingId: null, name: vendor.displayName, vendor };
 }
 
+// Whether the reporter's own business and the reported one are linked as a team, in
+// either direction (a company and its member). Ended or unanswered links do not count.
+export async function onSameTeam(userId: string, vendorId: string) {
+  const mine = await prisma.vendor.findUnique({ where: { userId }, select: { id: true } });
+  if (!mine || mine.id === vendorId) return false;
+  const link = await prisma.membership.findFirst({
+    where: {
+      status: "ACTIVE",
+      OR: [
+        { companyId: vendorId, memberId: mine.id },
+        { companyId: mine.id, memberId: vendorId },
+      ],
+    },
+    select: { id: true },
+  });
+  return link !== null;
+}
+
 export async function sendReportFor(user: { id: string; name: string }, targetValue: unknown, targetId: string, fd: FormData): Promise<FormState> {
   const target = parseTarget(targetValue);
   if (!target) return { error: e.stale };
@@ -50,7 +68,12 @@ export async function sendReportFor(user: { id: string; name: string }, targetVa
 
   const found = await findTarget(target, targetId);
   if (!found) return { error: e.stale };
-  const blocker = reportBlocker({ reporterId: user.id, vendorUserId: found.vendor.userId, vendorDeleted: !!found.vendor.user.deletedAt });
+  const blocker = reportBlocker({
+    reporterId: user.id,
+    vendorUserId: found.vendor.userId,
+    vendorDeleted: !!found.vendor.user.deletedAt,
+    sameTeam: await onSameTeam(user.id, found.vendor.id),
+  });
   if (blocker) return { error: blocker };
 
   // One open report per person on the same listing or vendor is enough.

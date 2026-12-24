@@ -173,6 +173,7 @@ const en = {
       details: (min: number, max: number) => `Write ${min} to ${max} characters about what happened.`,
       category: "Choose what is wrong.",
       own: "You cannot report your own listing or profile.",
+      team: "You cannot report a business on your own team. Leave the team first, or contact support.",
       gone: "This vendor is no longer on Pahar Safar.",
       tooMany: (n: number) => `You can send ${n} reports a day. Try again tomorrow.`,
       stale: "This listing or vendor is no longer available.",

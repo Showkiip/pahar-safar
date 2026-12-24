@@ -40,10 +40,12 @@ test("what happened must be 20 to 500 characters, not counting spaces around it"
   assert.equal(reportDetailsError("x".repeat(501)), true);
 });
 
-test("people cannot report themselves or a deleted business", () => {
-  assert.equal(reportBlocker({ reporterId: "u1", vendorUserId: "u2", vendorDeleted: false }), null);
-  assert.equal(reportBlocker({ reporterId: "u1", vendorUserId: "u1", vendorDeleted: false }), t.reports.errors.own);
-  assert.equal(reportBlocker({ reporterId: "u1", vendorUserId: "u2", vendorDeleted: true }), t.reports.errors.gone);
+test("people cannot report themselves, their own team or a deleted business", () => {
+  const base = { reporterId: "u1", vendorUserId: "u2", vendorDeleted: false, sameTeam: false };
+  assert.equal(reportBlocker(base), null);
+  assert.equal(reportBlocker({ ...base, vendorUserId: "u1" }), t.reports.errors.own);
+  assert.equal(reportBlocker({ ...base, sameTeam: true }), t.reports.errors.team);
+  assert.equal(reportBlocker({ ...base, vendorDeleted: true }), t.reports.errors.gone);
 });
 
 test("a report is closed once", () => {

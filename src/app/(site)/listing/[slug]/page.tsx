@@ -18,6 +18,7 @@ import { prisma } from "@/lib/db";
 import { durationLabel, formatDate, todayInPakistan } from "@/lib/format";
 import { asExtras, asFaqs, asListingFiles, asRequirements } from "@/lib/listing-content";
 import { can } from "@/lib/permissions";
+import { onSameTeam } from "@/lib/report-service";
 import { recordClick } from "@/lib/stats";
 import { absoluteUrl } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/session";
@@ -104,6 +105,9 @@ export default async function ListingPage({ params }: Props) {
     take: 12,
     select: { id: true, role: true, member: { select: { displayName: true } }, company: { select: { displayName: true } } },
   });
+
+  // Team members cannot report each other, so they do not see the buttons.
+  const sameTeam = Boolean(user?.vendor && !isOwner && (await onSameTeam(user.id, listing.vendorId)));
 
   const mode = !isLive ? "notLive" : isOwner ? "own" : user ? "book" : "login";
   const offerPrices = packages.map((p) => p.price);
@@ -278,7 +282,7 @@ export default async function ListingPage({ params }: Props) {
                 ? t.standing.publicSome(listing.vendor.recentCancellations)
                 : t.standing.publicNone}
             </p>
-            <ReportButtons listingId={listing.id} vendorId={listing.vendorId} signedIn={!!user} hidden={isOwner || staff} returnTo={url} />
+            <ReportButtons listingId={listing.id} vendorId={listing.vendorId} signedIn={!!user} hidden={isOwner || staff || sameTeam} returnTo={url} />
           </section>
 
           {faqs.length > 0 && (

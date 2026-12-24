@@ -28,10 +28,12 @@ export function reportDetailsError(details: string) {
 }
 
 // Why this person cannot report this vendor, or null when they can. Vendors cannot
-// report themselves, and a deleted business has nothing left to report.
-export function reportBlocker(r: { reporterId: string; vendorUserId: string; vendorDeleted: boolean }) {
+// report themselves or a business on their own team (a company and its active members),
+// and a deleted business has nothing left to report.
+export function reportBlocker(r: { reporterId: string; vendorUserId: string; vendorDeleted: boolean; sameTeam: boolean }) {
   const e = t.reports.errors;
   if (r.reporterId === r.vendorUserId) return e.own;
+  if (r.sameTeam) return e.team;
   if (r.vendorDeleted) return e.gone;
   return null;
 }
