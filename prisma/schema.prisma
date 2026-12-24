@@ -233,6 +233,7 @@ model User {
   messages          Message[]
   mobileSessions    MobileSession[]
   backupCodes       BackupCode[]
+  contactBlocks     ContactBlock[]
 }
 
 // One-time codes for staff who lost their authenticator. Only a hash is stored.
@@ -748,4 +749,37 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([senderId])
+}
+
+enum ContactPlace {
+  LISTING
+  BOOKING
+  TRIP_REQUEST
+  OFFER
+  QUESTION
+  ANSWER
+  CHAT
+}
+
+enum ContactKind {
+  PHONE
+  EMAIL
+  LINK
+}
+
+// Every time someone tried to share contact details before a booking and was stopped.
+// Staff see these on the person's page in the admin console. The text is kept, cut short,
+// so staff can judge whether it was a mistake or a habit.
+model ContactBlock {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place     ContactPlace
+  kind      ContactKind
+  // What the rule matched, e.g. the phone number in plain digits.
+  found     String       @db.VarChar(120)
+  excerpt   String       @db.VarChar(500)
+  createdAt DateTime     @default(now())
+
+  @@index([userId, createdAt])
 }

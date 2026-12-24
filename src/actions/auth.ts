@@ -6,6 +6,7 @@ import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn, signOut, unstable_update } from "@/auth";
 import { parseAccountType } from "@/lib/accounts";
+import { hasContactDetails } from "@/lib/contact-detection";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { checkForm, formSecret } from "@/lib/form-guard";
@@ -104,6 +105,9 @@ function readVendor(fd: FormData) {
   const type = parseAccountType(fd.get("accountType"));
   const fieldErrors: Record<string, string> = {};
   if (!BUSINESS_NAME.test(displayName)) fieldErrors.displayName = e.businessName;
+  // The business name is public on every listing, so it cannot carry a phone number.
+  // There is no account yet to log it against.
+  else if (hasContactDetails(displayName)) fieldErrors.displayName = t.contact.blocked;
   if (!type) fieldErrors.accountType = e.accountType;
   return { fieldErrors, vendor: type ? { displayName: displayName.slice(0, 60), ...type } : null };
 }

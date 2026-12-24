@@ -1,5 +1,5 @@
 import { t } from "./strings";
-import { hasContactDetails } from "./trip-requests";
+import { hasContactDetails } from "./contact-detection";
 
 // Message rules shared by the server action and the tests. No database code here.
 
@@ -21,7 +21,7 @@ export function checkMessage(body: string, fileCount: number, contactAllowed: bo
   if (!body && fileCount === 0) return t.chat.emptyMessage;
   if (body.length > MESSAGE_MAX) return t.chat.tooLong(MESSAGE_MAX);
   if (fileCount > MAX_ATTACHMENTS) return t.chat.tooManyFiles(MAX_ATTACHMENTS);
-  if (!contactAllowed && hasContactDetails(body)) return t.chat.contactBlocked;
+  if (!contactAllowed && hasContactDetails(body)) return t.contact.blocked;
   return null;
 }
 
@@ -33,7 +33,8 @@ export function cleanBody(raw: string) {
 export function attachmentName(raw: string, type: string) {
   const ext = type === "application/pdf" ? "pdf" : type.split("/")[1] === "jpeg" ? "jpg" : type.split("/")[1] ?? "file";
   const base = raw.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[^\p{L}\p{N} ._()-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
-  return `${base || "file"}.${ext}`;
+  // A file name is shown to the other side, so it must not carry contact details either.
+  return `${base && !hasContactDetails(base) ? base : "file"}.${ext}`;
 }
 
 // Returns why a vendor must wait for the traveller, or null when they may write.

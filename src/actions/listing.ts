@@ -16,6 +16,7 @@ import {
   isActiveCategory,
   parseFields,
 } from "@/lib/categories";
+import { blockContacts } from "@/lib/contact-guard";
 import { prisma } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { normalizePhone, slugify } from "@/lib/format";
@@ -122,8 +123,15 @@ export async function saveOverview(listingId: string | null, _: FormState, fd: F
     return { fieldErrors, error: t.common.fixErrors };
   }
 
-  const parsed = parseFields(configFor(category.key).attributeFields, fd, "attr.");
+  const attributeFields = configFor(category.key).attributeFields;
+  const parsed = parseFields(attributeFields, fd, "attr.");
   Object.assign(fieldErrors, parsed.errors);
+  await blockContacts(
+    vendor.userId,
+    "LISTING",
+    { title, tags: tags.join(" "), ...typedText(attributeFields, fd, "attr.") },
+    fieldErrors,
+  );
   if (Object.keys(fieldErrors).length) return { fieldErrors, error: t.common.fixErrors };
   const attributes = parsed.values as Prisma.InputJsonValue;
 
@@ -158,6 +166,7 @@ export async function savePricing(listingId: string, _: FormState, fd: FormData)
 
   const fieldErrors: Record<string, string> = {};
   const rows: { tier: PackageTier; name: string; price: number; details: string; fields: Prisma.InputJsonValue }[] = [];
+  const written: Record<string, string> = {};
 
   for (const tier of offerPackages ? TIERS : (["BASIC"] as PackageTier[])) {
     const name = String(fd.get(`${tier}.name`) ?? "").trim();
@@ -171,6 +180,7 @@ export async function savePricing(listingId: string, _: FormState, fd: FormData)
 
     const parsed = parseFields(config.packageFields, fd, `${tier}.f.`);
     Object.assign(fieldErrors, parsed.errors);
+    Object.assign(written, { [`${tier}.name`]: name, [`${tier}.details`]: details }, typedText(config.packageFields, fd, `${tier}.f.`));
 
     const previous = rows[rows.length - 1];
     if (previous && !fieldErrors[`${tier}.price`] && price <= previous.price) fieldErrors[`${tier}.price`] = e.priceOrder;
@@ -187,7 +197,9 @@ export async function savePricing(listingId: string, _: FormState, fd: FormData)
     const price = /^\d+$/.test(raw.price) ? Number(raw.price) : NaN;
     if (!Number.isInteger(price) || price < 100 || price > 1_000_000) fieldErrors[`extra.${raw.key}.price`] = e.extraPrice;
     extras.push({ key: raw.key, ...(isCustom && { label }), price, charge: raw.charge });
+    if (isCustom) written[`extra.${raw.key}.label`] = label ?? "";
   }
+  await blockContacts(vendor.userId, "LISTING", written, fieldErrors);
   if (Object.keys(fieldErrors).length) return { fieldErrors, error: t.common.fixErrors };
 
   const removed = TIERS.filter((tier) => !rows.some((r) => r.tier === tier));
@@ -231,6 +243,15 @@ export async function saveDescription(listingId: string, _: FormState, fd: FormD
     if (faq.question.length < 5 || faq.question.length > 150) fieldErrors[`faq.${i}.question`] = e.faqQuestion;
     if (faq.answer.length < 5 || faq.answer.length > 600) fieldErrors[`faq.${i}.answer`] = e.faqAnswer;
   });
+  await blockContacts(
+    vendor.userId,
+    "LISTING",
+    {
+      description,
+      ...Object.fromEntries(faqs.flatMap((f, i) => [[`faq.${i}.question`, f.question], [`faq.${i}.answer`, f.answer]])),
+    },
+    fieldErrors,
+  );
   if (Object.keys(fieldErrors).length) return { fieldErrors, error: t.common.fixErrors };
 
   await prisma.listing.update({
@@ -257,6 +278,12 @@ export async function saveRequirements(listingId: string, _: FormState, fd: Form
     if (item.text.length < 5 || item.text.length > 200) fieldErrors[`req.${i}.text`] = e.reqText;
     if (item.type === "CHOICE" && (item.options.length < 2 || item.options.length > 10)) fieldErrors[`req.${i}.options`] = e.reqOptions;
   });
+  await blockContacts(
+    vendor.userId,
+    "LISTING",
+    Object.fromEntries(items.flatMap((item, i) => [[`req.${i}.text`, item.text], [`req.${i}.options`, item.options.join(" | ")]])),
+    fieldErrors,
+  );
   if (Object.keys(fieldErrors).length) return { fieldErrors, error: t.common.fixErrors };
 
   await prisma.listing.update({
@@ -415,4 +442,14 @@ export async function submitForApproval(listingId: string, _: FormState, fd: For
   const live = await publishListing(listingId);
   revalidatePath("/", "layout");
   redirect(live ? "/vendor/listings?tab=live&submitted=1" : "/vendor/listings?tab=pending&submitted=1");
+}
+
+// The free text a vendor typed into a category's fields, keyed like the form, for the
+// contact check. Numbers, choices and times cannot carry contact details.
+function typedText(defs: { name: string; type: string }[], fd: FormData, prefix: string): Record<string, string> {
+  return Object.fromEntries(
+    defs
+      .filter((def) => !["checkbox", "multi", "number", "select", "time"].includes(def.type))
+      .map((def) => [prefix + def.name, String(fd.get(prefix + def.name) ?? "").trim()]),
+  );
 }

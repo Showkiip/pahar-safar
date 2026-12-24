@@ -12,6 +12,10 @@ export type NotificationParams = {
 
 const en = {
   brand: "Pahar Safar",
+  // One message wherever contact details are refused before a booking.
+  contact: {
+    blocked: "Contact details are shared after booking. Remove the phone number, email or link.",
+  },
   meta: {
     homeTitle: "Pahar Safar: hotels, jeeps and guides in Gilgit-Baltistan",
     homeDescription:
@@ -377,7 +381,6 @@ const en = {
       people: (max: number) => `Enter between 1 and ${max} people.`,
       budget: (min: string, max: string) => `Enter a budget between ${min} and ${max}, or leave it empty.`,
       note: (min: number, max: number) => `Write ${min} to ${max} characters.`,
-      contact: "Remove phone numbers, emails and chat links. Contact details are shared after an offer is accepted.",
       tooMany: (n: number) => `You can have at most ${n} open requests. Close one to post another.`,
       tooManyUnverified:
         "Until your identity check is approved, you can have 1 open request. Close it, or wait for approval to post more.",
@@ -802,8 +805,7 @@ const en = {
     today: "Today",
     yesterday: "Yesterday",
     noMessages: "No messages yet. Say hello and ask anything about the trip.",
-    contactLocked: "Phone numbers, emails and chat links can be shared once the booking is confirmed.",
-    contactBlocked: "Remove the phone number, email or link. Contact details are shared once the booking is confirmed.",
+    contactLocked: "Contact details are shared after booking. Until then, keep phone numbers, emails and links out of the chat.",
     tooLong: (n: number) => `Messages can be up to ${n} characters.`,
     emptyMessage: "Write a message or attach a file.",
     tooManyFiles: (n: number) => `You can attach up to ${n} files.`,
@@ -1439,6 +1441,22 @@ const en = {
       roleTitle: "Role",
       roleHint: "Moderators review identity checks, listings and reviews. Admins can do everything.",
       unlockHint: "Locked after too many wrong passwords.",
+      contactTitle: "Contact details blocked",
+      contactHint: "Times this person tried to share a phone number, email or link before a booking. Each one was stopped.",
+      contactNone: "None so far.",
+      contactShowing: (shown: number, total: number) => `Showing the latest ${shown} of ${total}.`,
+      contactFound: "Found",
+      contactPlaces: {
+        LISTING: "Listing",
+        BOOKING: "Booking request",
+        TRIP_REQUEST: "Trip request",
+        OFFER: "Offer",
+        QUESTION: "Question",
+        ANSWER: "Answer",
+        CHAT: "Chat",
+      },
+      contactKinds: { PHONE: "Phone", EMAIL: "Email", LINK: "Link" },
+      contactBadge: (n: number) => `${n} contact ${n === 1 ? "block" : "blocks"}`,
     },
     listingAdmin: {
       title: "Listing",

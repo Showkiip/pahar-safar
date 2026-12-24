@@ -21,6 +21,8 @@ export const metadata: Metadata = { title: t.admin.userAdmin.title, robots: { in
 
 type Props = { params: Promise<{ id: string }> };
 
+const CONTACT_BLOCKS_SHOWN = 20;
+
 export default async function AdminUserPage({ params }: Props) {
   const me = await requirePermission("users.view", "/admin/users");
   const { id } = await params;
@@ -31,7 +33,8 @@ export default async function AdminUserPage({ params }: Props) {
       vendor: { select: { id: true, displayName: true, kind: true, providerType: true, verificationStatus: true, _count: { select: { listings: { where: { status: { not: "CUSTOM" } } } } } } },
       bookings: { orderBy: { createdAt: "desc" }, take: 8, include: { listing: { select: { title: true } } } },
       tripRequests: { orderBy: { createdAt: "desc" }, take: 5, include: { category: true, location: true } },
-      _count: { select: { bookings: true, reviews: true, tripRequests: true } },
+      contactBlocks: { orderBy: { createdAt: "desc" }, take: CONTACT_BLOCKS_SHOWN },
+      _count: { select: { bookings: true, reviews: true, tripRequests: true, contactBlocks: true } },
     },
   });
   if (!user) notFound();
@@ -178,6 +181,35 @@ export default async function AdminUserPage({ params }: Props) {
                   );
                 })}
               </ul>
+            )}
+          </Panel>
+
+          <Panel title={`${u.contactTitle} (${user._count.contactBlocks})`} description={u.contactHint} flush>
+            {user.contactBlocks.length === 0 ? (
+              <p className="px-5 py-8 text-center text-sm text-slate-500">{u.contactNone}</p>
+            ) : (
+              <>
+                <ul className="divide-y divide-slate-100">
+                  {user.contactBlocks.map((b) => (
+                    <li key={b.id} className="space-y-1 px-5 py-3 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone="red">{u.contactKinds[b.kind]}</Badge>
+                        <span className="font-medium text-slate-900">{u.contactPlaces[b.place]}</span>
+                        <span className="text-xs text-slate-500">{formatDate(b.createdAt)}</span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {u.contactFound}: <span className="font-mono text-slate-800">{b.found}</span>
+                      </p>
+                      <p className="break-words text-slate-700">{b.excerpt}</p>
+                    </li>
+                  ))}
+                </ul>
+                {user._count.contactBlocks > user.contactBlocks.length && (
+                  <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+                    {u.contactShowing(user.contactBlocks.length, user._count.contactBlocks)}
+                  </p>
+                )}
+              </>
             )}
           </Panel>
         </div>

@@ -59,6 +59,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
         lastLoginAt: true,
         suspendedAt: true,
         kyc: { select: { status: true } },
+        _count: { select: { contactBlocks: true } },
       },
     }),
     prisma.user.count({ where }),
@@ -119,6 +120,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
                   {user.suspendedAt ? <Badge tone="red">{u.suspended}</Badge> : <Badge tone="green">{u.active}</Badge>}
                   {locked && <Badge tone="amber">{a.users.locked}</Badge>}
                   {user.email && !user.emailVerifiedAt && <Badge tone="gray">{a.users.emailPending}</Badge>}
+                  {user._count.contactBlocks > 0 && <Badge tone="red">{u.contactBadge(user._count.contactBlocks)}</Badge>}
                 </div>
               </Td>
               <Td>

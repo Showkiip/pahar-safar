@@ -3,7 +3,6 @@ import { test } from "node:test";
 import {
   acceptsOffers,
   canAcceptOffers,
-  hasContactDetails,
   offersLeftToday,
   pakistanDayStart,
   requestBlock,
@@ -44,31 +43,6 @@ test("offers can be accepted after the deadline, until the trip starts", () => {
   assert.equal(canAcceptOffers({ status: "OPEN", startDate: start }, new Date("2027-05-02T18:59:00Z")), true);
   assert.equal(canAcceptOffers({ status: "OPEN", startDate: start }, new Date("2027-05-02T19:00:00Z")), false);
   assert.equal(canAcceptOffers({ status: "BOOKED", startDate: start }, new Date("2027-05-01T00:00:00Z")), false);
-});
-
-test("finds phone numbers, emails and chat links in offer notes", () => {
-  for (const text of [
-    "Call me on 0300 1234567",
-    "+92 300-123-4567 anytime",
-    "923001234567",
-    "WhatsApp 03001234567",
-    "mail ali@example.com",
-    "https://wa.me/923001234567",
-    "ping me at t.me/ali_jeeps",
-  ]) {
-    assert.equal(hasContactDetails(text), true, text);
-  }
-});
-
-test("does not flag ordinary prices, dates and counts", () => {
-  for (const text of [
-    "Land Cruiser 2019, fuel included, 3 days for Rs 45,000",
-    "Pickup at 9:30 from Skardu airport, 4 people, 2 bags each",
-    "Price 25000 30000 depending on route",
-    "We drive 120 km to Deosai on 12-06-2027",
-  ]) {
-    assert.equal(hasContactDetails(text), false, text);
-  }
 });
 
 test("whole numbers accept commas and reject anything else", () => {

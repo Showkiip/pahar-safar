@@ -1,6 +1,8 @@
 import { chatContext, memberConversation, otherParty, toChatMessage, type ChatMessage } from "./chat";
 import type { StoredAttachment } from "./chat-attachments";
 import { MESSAGES_PER_MINUTE, NEW_CHATS_PER_DAY, attachmentName, checkMessage, cleanBody, vendorMustWait } from "./chat-rules";
+import { findContact } from "./contact-detection";
+import { logContactBlock } from "./contact-guard";
 import { prisma } from "./db";
 import { notify } from "./notifications";
 import { rateLimit } from "./rate-limit";
@@ -27,6 +29,10 @@ export async function sendMessageFor(
 
   const body = cleanBody(rawBody);
   const problem = checkMessage(body, files.length, context.contactAllowed);
+  if (problem === t.contact.blocked) {
+    const hit = findContact(body);
+    if (hit) await logContactBlock(user.id, "CHAT", hit, body);
+  }
   if (problem) return { error: problem };
 
   // Before an offer, a vendor writes a few messages at most until the traveller answers.
