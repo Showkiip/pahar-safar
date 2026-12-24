@@ -12,6 +12,7 @@ import { accountKey } from "@/lib/login-lock";
 import { ASSIGNABLE_ROLES } from "@/lib/permissions";
 import { clearRateLimit } from "@/lib/rate-limit";
 import { resolveDisputeFor } from "@/lib/dispute-service";
+import { resolveReportFor } from "@/lib/report-service";
 import { requirePermission } from "@/lib/session";
 import { deletePrivateDocument, deletePublicFile } from "@/lib/storage";
 import { t } from "@/lib/strings";
@@ -354,5 +355,13 @@ export async function resolveDispute(disputeId: string, outcome: "COMPLETED" | "
   const me = await requirePermission("disputes.manage", "/admin/disputes");
   const result = await resolveDisputeFor({ id: me.id }, disputeId, outcome, fd);
   if (!result.error && !result.fieldErrors) revalidatePath("/", "layout");
+  return result;
+}
+
+// Closes a report about a listing or vendor, with a note the reporter sees.
+export async function resolveReport(reportId: string, outcome: "ACTION_TAKEN" | "NO_ACTION", _: FormState, fd: FormData): Promise<FormState> {
+  const me = await requirePermission("reports.manage", "/admin/reports");
+  const result = await resolveReportFor({ id: me.id }, reportId, outcome, fd);
+  if (!result.error && !result.fieldErrors) revalidatePath("/admin", "layout");
   return result;
 }

@@ -10,6 +10,7 @@ const ICONS: Record<string, string> = {
   bookings: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
   requests: "M4 4h16v12H8l-4 4zM8 9h8M8 12h5",
   disputes: "M5 22V3M5 4h12l-2.5 4L17 12H5",
+  reports: "M12 3 2 20h20zM12 10v4M12 17h.01",
   blog: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8",
   view: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
