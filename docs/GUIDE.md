@@ -643,6 +643,8 @@ Staff work at `/admin`, in a sidebar layout:
 | Listings | Approve or reject, take offline |
 | Bookings | View, and cancel (admins only) |
 | Trip requests | View, and close |
+| Problems reported | Disputes about a trip marked done: read the chat, resolve |
+| Reports | Reports about listings and vendor profiles: read, close with a note |
 | Reviews | Hide or restore |
 | Users | Roles, unlock, suspend, delete; blocked contact details per person |
 | Blog | Write and publish articles |
@@ -656,6 +658,32 @@ Staff work at `/admin`, in a sidebar layout:
 - Records with history cannot be deleted. Suspend them or take them offline instead.
 - A suspended account is signed out everywhere and cannot sign in again.
 - Admins cannot suspend or delete themselves or another admin.
+
+**Reports about listings and vendors**
+
+- **Who:** anyone signed in, except the vendor themselves. On every listing page, under
+  "About the vendor", there are two buttons: **Report this listing** and **Report this
+  vendor** (the vendor's profile is that card). Signed-out visitors see "Sign in to report".
+  In the app, each offer has **Report this vendor**.
+- **What they send:** a reason (a scam, asks to pay or talk outside Pahar Safar, fake or
+  misleading, rude or inappropriate, a safety risk, something else) and what happened, in
+  20 to 500 characters.
+- **Limits:** one open report per person on the same listing or vendor (a second one just
+  says "You already reported this"), and 5 reports a day per person. The vendor is **not**
+  told about a report or who sent it.
+- **Notifications:** the reporter gets a thank-you; every moderator and admin gets "X
+  reported Y", which links to the report.
+- **Admin → Reports** (permission `reports.manage`, moderators and admins) has Open and
+  Closed tabs, search, and a count of open reports in the menu. The report page shows what
+  they wrote, the vendor (with links to the listing and vendor admin pages, where staff
+  hide a listing or suspend a vendor), the reporter, and every other report on the same
+  vendor.
+- **Closing:** "Close: action taken" or "Close: no action", with a note of 10 to 500
+  characters. The reporter gets the note, so keep the vendor's private details out of it.
+  A report closes once.
+- Code: rules and tests in `src/lib/reports.ts`, database work in
+  `src/lib/report-service.ts`, the buttons in `src/components/report-buttons.tsx`, the app
+  route `POST /api/mobile/reports`.
 
 Vendors have their own analytics at `/vendor/analytics`, for their own listings only:
 how often they were shown and clicked, booking requests, booking value, click rate and
@@ -709,6 +737,7 @@ through `/api/mobile`, so the website must be running.
 | **Offer form** | Price, which listing, message, the day-by-day plan, and "Attach a PDF plan" |
 | **Chat** | The trip card at the top, message bubbles, and a message box. It checks for new messages every 4 seconds. |
 | **Delete account** | What is removed and what stays, anything still in the way, then password and `DELETE` |
+| **Report** | From an offer: pick what is wrong, write what happened, send |
 
 ### Sign-in
 
@@ -758,6 +787,8 @@ Only `/api/mobile/*` allows cross-origin calls.
 | `GET /me` | The signed-in person |
 | `GET /account/delete` | `{ blocker, confirmWord, intro, removed[], kept[] }` for the delete screen |
 | `POST /account/delete` | `{ password, confirm }` deletes the account; every token ends |
+| `GET /reports` | The report reasons with their labels, and the length limits |
+| `POST /reports` | `{ target: "LISTING" \| "VENDOR", id, category, details }` sends a report |
 | `GET /options` | Categories, cities, services, limits, and whether posting is blocked today |
 | `GET /requests` | Traveller: their requests. Vendor: open requests they can offer on |
 | `POST /requests` | Post a trip request |
@@ -864,6 +895,7 @@ The schema is `prisma/schema.prisma`.
 | 0012 | Two-step sign-in for staff: the app key on User and the BackupCode table |
 | 0013 | Blocked contact details: the ContactBlock table |
 | 0014 | Account deletion: `User.deletedAt` |
+| 0015 | Reports about listings and vendors: the Report table |
 
 **Making a schema change**
 
@@ -951,7 +983,7 @@ Do these in order, once, right before the first release:
    must be set before the release in step 4. Links, sitemaps and emails use it, and it is
    the one domain whose links are allowed in listings and chat. If it is missing, they point
    to `localhost`; if it has no `https://`, no link is allowed at all.
-3. **Run migrations 0009 to 0014 on production:**
+3. **Run migrations 0009 to 0015 on production:**
    `DATABASE_URL="<live database>" npm run db:migrate`. This applies, in order:
    - `0009_booking_vendor_done`: the `Booking.vendorDoneAt` column.
    - `0010_booking_auto_complete_index`: an index for trips that complete on their own.
@@ -962,6 +994,7 @@ Do these in order, once, right before the first release:
    - `0013_contact_blocks`: the `ContactBlock` table, the log of blocked contact details.
    - `0014_account_deletion`: the `User.deletedAt` column, set when someone deletes their
      account.
+   - `0015_reports`: the `Report` table, for reports about listings and vendors.
    - Any newer migration in `prisma/migrations/` merged after this list was written.
    All of them only add things, so they are safe while the old code is still running.
    Check with `DATABASE_URL="<live database>" npx prisma migrate status`: it must say the
