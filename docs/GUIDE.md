@@ -213,6 +213,7 @@ from the database on every request, so a change applies on the next page load.
   trusted, so nobody can dodge a limit by faking the header. If Cloudflare is ever put in
   front of Hostinger, this has to change (see `src/lib/client-ip.ts`).
 - **Contact details before a booking:** see below.
+- **Deleting an account:** see [Deleting your account](#deleting-your-account) below.
 - **Private files:** identity documents, business documents, chat files and PDF plans are
   kept outside the public folder, and are served only to the people allowed to see them.
   Identity documents and business documents (registration, tourism licence) both need the
@@ -251,6 +252,36 @@ are shared after booking. Remove the phone number, email or link."* Nothing is s
 - The rule and its tests: `src/lib/contact-detection.ts`. Blocking and logging:
   `src/lib/contact-guard.ts`. To change the message, edit `contact.blocked` in
   `src/lib/strings.ts`.
+
+<a id="deleting-your-account"></a>
+**Deleting your account**
+
+Anyone but staff can delete their own account: on the website at **Settings → Delete my
+account** (`/account/delete`), and in the app at **Account → Delete account**.
+
+- **Confirmation step:** the page lists what is removed and what stays. The person enters
+  their password and types `DELETE`. Five tries an hour.
+- **Not yet, if a trip is under way:** a booking that is requested, confirmed or in dispute
+  (theirs, or on a vendor's listings) must be finished or cancelled first. The page says how
+  many there are.
+- **Staff** (admin, moderator) cannot do it here. Another admin removes the staff role first.
+- **What is removed:** name (becomes "Deleted user"), email, phone, password, two-step
+  key and backup codes, sign-in links, notifications, the contact-block log, the identity
+  check (KYC) and its files, chat photos and PDFs they sent, and on their bookings the phone
+  number, message and answers. Vendors also lose business documents, payout details and
+  team links. Their listings become drafts (not shown anywhere) without photos or files,
+  their business name becomes "Deleted user", and open offers are withdrawn.
+- **What stays:** the row itself (with `deletedAt`), bookings, reviews, reported problems,
+  trip requests (closed, without the phone) and chat message text. Others see
+  "Deleted user". Nobody can send them a new message.
+- **Sign out everywhere:** every website session and app token ends at once, and the
+  account can never be signed in to again (the password is replaced with a random one).
+  The email and phone are free to sign up again.
+- **Admin → Users** shows them as "Deleted by the person", with nothing to edit, suspend or
+  delete.
+- The code: `src/lib/account-deletion.ts` (rules and tests) and
+  `src/lib/account-deletion-service.ts` (the work), used by the website action and
+  `POST /api/mobile/account/delete`.
 ---
 
 ## 6. Identity checks (KYC) and account types
@@ -668,7 +699,7 @@ through `/api/mobile`, so the website must be running.
 | **My trips / Find work** | Your requests and how many offers each has | Open requests you can offer on, and your offers |
 | **Post a trip** | Write a post about your trip, then fill a few short rows | (hidden) |
 | **Messages** | All chats, newest first, with an unread badge on the tab | Same |
-| **Account** | Name, identity check status, sign out | Business name, level, approval status, sign out |
+| **Account** | Name, identity check status, sign out, delete account | Business name, level, approval status, sign out, delete account |
 
 **Other screens**
 
@@ -677,6 +708,7 @@ through `/api/mobile`, so the website must be running.
 | **Request** | **Traveller:** the trip, the offers (cheapest first) with "Book this offer", "Message [vendor]" and the PDF plan, plus "Close request". **Vendor:** the trip, your offer, "Send your price", "Message the traveller", and how many offers you have left today. |
 | **Offer form** | Price, which listing, message, the day-by-day plan, and "Attach a PDF plan" |
 | **Chat** | The trip card at the top, message bubbles, and a message box. It checks for new messages every 4 seconds. |
+| **Delete account** | What is removed and what stays, anything still in the way, then password and `DELETE` |
 
 ### Sign-in
 
@@ -724,6 +756,8 @@ Only `/api/mobile/*` allows cross-origin calls.
 | `POST /login` | `{ identifier, password }` → `{ token, user }` |
 | `POST /logout` | Ends this token |
 | `GET /me` | The signed-in person |
+| `GET /account/delete` | `{ blocker, confirmWord, intro, removed[], kept[] }` for the delete screen |
+| `POST /account/delete` | `{ password, confirm }` deletes the account; every token ends |
 | `GET /options` | Categories, cities, services, limits, and whether posting is blocked today |
 | `GET /requests` | Traveller: their requests. Vendor: open requests they can offer on |
 | `POST /requests` | Post a trip request |
@@ -829,6 +863,7 @@ The schema is `prisma/schema.prisma`.
 | 0011 | Reported problems: the "In dispute" state and the Dispute table |
 | 0012 | Two-step sign-in for staff: the app key on User and the BackupCode table |
 | 0013 | Blocked contact details: the ContactBlock table |
+| 0014 | Account deletion: `User.deletedAt` |
 
 **Making a schema change**
 
@@ -918,6 +953,8 @@ Do these in order, once, right before the first release:
    - `0012_staff_two_factor`: three columns on `User` and the `BackupCode` table, for staff
      two-step sign-in.
    - `0013_contact_blocks`: the `ContactBlock` table, the log of blocked contact details.
+   - `0014_account_deletion`: the `User.deletedAt` column, set when someone deletes their
+     account.
    - Any newer migration in `prisma/migrations/` merged after this list was written.
    All of them only add things, so they are safe while the old code is still running.
    Check with `DATABASE_URL="<live database>" npx prisma migrate status`: it must say the
