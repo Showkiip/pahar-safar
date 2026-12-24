@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contactExcerpt, digitsView, findContact, hasContactDetails } from "./contact-detection";
+import { OWN_HOSTS, contactExcerpt, digitsView, findContact, hasContactDetails } from "./contact-detection";
 
 const kindOf = (text: string) => findContact(text)?.kind ?? null;
 
@@ -71,6 +71,35 @@ test("finds links and chat handles", () => {
   ]) {
     assert.equal(kindOf(text), "LINK", text);
   }
+});
+
+test("allows links to our own website, and nothing dressed up as it", () => {
+  const ours = ["paharsafar.com"];
+  for (const text of [
+    "Full itinerary: https://paharsafar.com/trips/fairy-meadows",
+    "See www.paharsafar.com/blog/k2-base-camp-guide.",
+    "Book it on paharsafar.com, it is all there.",
+    "Our other trip (https://www.PaharSafar.com/listing/abc?day=2#map) is shorter.",
+    "http://paharsafar.com",
+  ]) {
+    assert.equal(findContact(text, ours), null, text);
+  }
+  for (const [text, kind] of [
+    ["paharsafar.com.evil.io/trip", "LINK"],
+    ["https://evil-paharsafar.com/trip", "LINK"],
+    ["https://fake.paharsafar.com.pk", "LINK"],
+    ["paharsafar.com/go/wa.me/923001234567", "LINK"],
+    ["https://paharsafar.com/trip then whatsapp me at wa.me/92300", "LINK"],
+    ["paharsafar.com/trip or call 0300 1234567", "PHONE"],
+    ["write to ali@paharsafar.com", "EMAIL"],
+    ["https://paharsafar.com then https://bit.ly/x", "LINK"],
+  ] as const) {
+    assert.equal(findContact(text, ours)?.kind, kind, text);
+  }
+  // The default is the site's own address, from NEXT_PUBLIC_SITE_URL.
+  assert.equal(OWN_HOSTS.length, 1);
+  assert.equal(hasContactDetails(`https://${OWN_HOSTS[0]}/trips`), false);
+  assert.equal(hasContactDetails("https://paharsafar.com/trips", []), true);
 });
 
 test("lets ordinary prices, dates, times and counts through", () => {

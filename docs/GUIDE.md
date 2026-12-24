@@ -239,6 +239,10 @@ are shared after booking. Remove the phone number, email or link."* Nothing is s
   `name dot pk`, wa.me, t.me, bit.ly) and `insta @name`.
 - **What it lets through:** prices (`Rs 25,000 30,000`, `25000 30000`), dates, times,
   counts, years, heights and ordinary words. It cannot read text inside photos or PDFs.
+- **Links to our own site are allowed** (`https://paharsafar.com/trips/…`, `www.` or not).
+  "Our site" is the host in `NEXT_PUBLIC_SITE_URL`, so set it to the real domain in
+  production. Look-alikes (`paharsafar.com.evil.io`, `evil-paharsafar.com`) are still
+  blocked, and so are emails `@` our domain and numbers or links inside the path.
 - **Log:** every blocked attempt is saved (where, what kind, what it found, and the text cut
   to 500 characters), at most 60 an hour per person. Staff see a count on
   **Admin → Users** and the latest 20 on the person's page.

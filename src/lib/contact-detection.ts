@@ -7,6 +7,8 @@
 // It prefers missing a clever trick over blocking an honest message, so prices, dates
 // and counts pass. No database code here; contact-guard.ts logs what it blocks.
 
+import { SITE_URL } from "./seo";
+
 export type ContactKind = "PHONE" | "EMAIL" | "LINK";
 export type ContactFound = { kind: ContactKind; found: string };
 
@@ -103,16 +105,36 @@ const LINK_RES = [
   /\b(?:insta(?:gram)?|ig|facebook|fb|snap(?:chat)?|tiktok|telegram|twitter)\s*[:\-]?\s*@[a-z0-9._]{3,}/i,
 ];
 
-// Returns the first contact detail found, or null.
-export function findContact(text: string): ContactFound | null {
+// Our own website, from NEXT_PUBLIC_SITE_URL, without "www.". Links to it are allowed:
+// they keep people on Pahar Safar.
+export const OWN_HOSTS = [new URL(SITE_URL).host.replace(/^www\./i, "")];
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Removes the address part of links to our own site, so the link rules skip them. The
+// path stays, so a link hidden in it is still caught. The host must stand alone:
+// "evil.paharsafar.com" and "paharsafar.com.evil.io" are not ours.
+function withoutOwnLinks(text: string, hosts: string[]) {
+  if (hosts.length === 0) return text;
+  const re = new RegExp(
+    String.raw`(?<![A-Za-z0-9.@-])(?:https?:\/\/)?(?:www\.)?(?:${hosts.map(escapeRe).join("|")})(?![A-Za-z0-9-]|\.[A-Za-z0-9])`,
+    "gi",
+  );
+  return text.replace(re, " ");
+}
+
+// Returns the first contact detail found, or null. Links to `ownHosts` (our website by
+// default) are allowed; emails and phone numbers never are, even inside such a link.
+export function findContact(text: string, ownHosts: string[] = OWN_HOSTS): ContactFound | null {
   if (!text) return null;
   const plain = text.normalize("NFKC").replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "");
   for (const re of EMAIL_RES) {
     const m = plain.match(re);
     if (m) return { kind: "EMAIL", found: m[0].trim() };
   }
+  const linkText = withoutOwnLinks(plain, ownHosts);
   for (const re of LINK_RES) {
-    const m = plain.match(re);
+    const m = linkText.match(re);
     if (m) return { kind: "LINK", found: m[0].trim() };
   }
   for (const run of digitsView(text).match(RUN_RE) ?? []) {
@@ -121,8 +143,8 @@ export function findContact(text: string): ContactFound | null {
   return null;
 }
 
-export function hasContactDetails(text: string) {
-  return findContact(text) !== null;
+export function hasContactDetails(text: string, ownHosts?: string[]) {
+  return findContact(text, ownHosts) !== null;
 }
 
 // The part of the text around what was found, at most `max` characters, so staff see it
