@@ -237,6 +237,8 @@ model User {
   mobileSessions    MobileSession[]
   backupCodes       BackupCode[]
   contactBlocks     ContactBlock[]
+  reportsMade       Report[]             @relation("ReportsMade")
+  reportsResolved   Report[]             @relation("ReportsResolved")
 }
 
 // One-time codes for staff who lost their authenticator. Only a hash is stored.
@@ -373,6 +375,7 @@ model Vendor {
   questions           RequestQuestion[]
   members             Membership[]       @relation("CompanyMembers")
   memberships         Membership[]       @relation("MemberOf")
+  reports             Report[]
 
   @@index([verificationStatus])
   @@index([kind, verificationStatus])
@@ -480,6 +483,7 @@ model Listing {
   bookings           Booking[]
   reviews            Review[]
   documents          VendorDocument[]
+  reports            Report[]
   dailyStats         ListingDailyStat[]
   offers             Offer[]
 
@@ -785,4 +789,51 @@ model ContactBlock {
   createdAt DateTime     @default(now())
 
   @@index([userId, createdAt])
+}
+
+// Reports from people about a listing or a vendor profile, such as a scam or a fake
+// listing. Staff look and close each one as "action taken" or "no action", with a note
+// the reporter sees. Every report names the vendor, also when it is about a listing, so
+// staff see all reports on one business together.
+enum ReportTarget {
+  LISTING
+  VENDOR
+}
+
+enum ReportCategory {
+  SCAM
+  OFF_SITE
+  MISLEADING
+  INAPPROPRIATE
+  SAFETY
+  OTHER
+}
+
+enum ReportOutcome {
+  ACTION_TAKEN
+  NO_ACTION
+}
+
+model Report {
+  id           String         @id @default(cuid())
+  target       ReportTarget
+  vendorId     String
+  vendor       Vendor         @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  listingId    String?
+  listing      Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  reporterId   String
+  reporter     User           @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  category     ReportCategory
+  details      String         @db.Text
+  createdAt    DateTime       @default(now())
+  outcome      ReportOutcome?
+  note         String?        @db.Text
+  resolvedById String?
+  resolvedBy   User?          @relation("ReportsResolved", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+
+  @@index([resolvedAt, createdAt])
+  @@index([vendorId, createdAt])
+  @@index([listingId])
+  @@index([reporterId, createdAt])
 }
