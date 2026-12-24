@@ -12,7 +12,7 @@ const MESSAGE: Record<Exclude<CancelStanding, "GOOD">, NotificationType> = {
 };
 
 // Recomputes the vendor's record after a cancellation and, when their standing got
-// worse, tells them in the app and by WhatsApp or email. A vendor sent for review is
+// worse, tells them in the app, by WhatsApp and by email. A vendor sent for review is
 // also reported to staff, who decide whether to suspend the account.
 export async function refreshAfterCancellation(vendorId: string) {
   const { previous, standing } = await refreshVendor(vendorId);

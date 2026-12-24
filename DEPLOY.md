@@ -89,8 +89,9 @@ email, so they cannot book, and nobody can reset a forgotten password. The serve
 says `SMTP_URL and EMAIL_FROM are not set` when this is missing. After going live,
 sign up once with your own address to check the email arrives (look in spam too).
 
-Optional, to send notifications by WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`,
-`WHATSAPP_TEMPLATE` (see `.env.example`).
+Optional, to send notifications by WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` and,
+for the Roman Urdu texts, `WHATSAPP_LANGUAGE=ur`. Submit the templates in
+`docs/whatsapp-templates.md` to Meta and wait for approval first.
 
 **Instant chat (optional).** Chat works without this: an open conversation checks for
 new messages every few seconds. For instant delivery, create a free app at

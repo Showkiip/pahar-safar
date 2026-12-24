@@ -167,10 +167,11 @@ rating, vendor level and response time, then accepts one.
 
 ## Notifications
 
-Every event appears in the bell inside the app. To also send outside it, set the
-`WHATSAPP_*` and/or `SMTP_URL` values shown in `.env.example`. WhatsApp is used when
-the person has a phone number, and email otherwise. Each send's result is stored on the
-`Notification` row. Failed sends are not retried.
+Every event appears in the bell inside the app. It is also sent by email (when
+`SMTP_URL` and `EMAIL_FROM` are set) and by WhatsApp (when `WHATSAPP_TOKEN` and
+`WHATSAPP_PHONE_ID` are set), each with its own subject and its own WhatsApp template.
+The templates to submit to Meta are in `docs/whatsapp-templates.md`. Each send's result
+is stored on the `Notification` row. Failed sends are not retried.
 
 ## Blog
 

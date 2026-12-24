@@ -313,11 +313,11 @@ export async function adminCancelBooking(bookingId: string, _: FormState, fd: Fo
   if (!count) return { error: a.stale };
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { touristId: true, listing: { select: { title: true, vendor: { select: { userId: true } } } } },
+    select: { touristId: true, contactPhone: true, listing: { select: { title: true, vendor: { select: { userId: true } } } } },
   });
   if (booking) {
     const params = { listing: booking.listing.title, reason };
-    await notify(booking.touristId, "bookingCancelledByAdmin", params, "/bookings");
+    await notify(booking.touristId, "bookingCancelledByAdmin", params, "/bookings", booking.contactPhone);
     await notify(booking.listing.vendor.userId, "bookingCancelledByAdmin", params, "/vendor/bookings");
   }
   revalidatePath("/", "layout");
